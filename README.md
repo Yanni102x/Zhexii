@@ -4,7 +4,7 @@
 
 **收起纷繁，留一道余地。**
 
-**当前状态：V 0.1.0 开发预览，源码已公开，尚未发布正式 Release。** [GitHub 项目仓库](https://github.com/Yanni102x/Zhexii)已开放；功能仍在完善，国内镜像和真实更新链路尚未就绪。原生版的更新检查、版本说明和下载均为本地模拟；本地打包及测试通过不代表已达到正式发布条件。
+**当前状态：V 0.1.0 开发预览，源码已公开，尚未发布正式 Release。** [GitHub 项目仓库](https://github.com/Yanni102x/Zhexii)与 [Gitee 国内源码镜像](https://gitee.com/yanni102x/zhexii)均已开放；功能仍在完善，真实更新链路尚未就绪。原生版的更新检查、版本说明和下载均为本地模拟；本地打包及测试通过不代表已达到正式发布条件。
 
 当前应用与安装包采用「褶隙 / Zhexii」名称及折面图标。设计来源、动效和接入说明见 [品牌说明](docs/branding.md)，[图标与动态预览](docs/brand/zhexii/index.html)可查看完整方案。有限近似核查的范围与未完成事项见 [核查记录](docs/brand/zhexii/review.md)。
 
@@ -31,7 +31,7 @@
 
 网页版支持主屏幕安装、离线任务、可选本机密码保护、加密备份和网页更新，并可配置与原生格式兼容的 GitHub 私有仓库 / WebDAV / S3 同步。同步凭据仅保留在当前页面，远端文档没有端到端加密，附件文件仍由原生版管理。无需苹果开发者会员；本地构建运行 `pnpm web:build`、`pnpm web:preview`。GitHub Pages 手动发布、跨域配置与能力边界见 [网页版说明](docs/web.md)。
 
-源码已在 [GitHub](https://github.com/Yanni102x/Zhexii) 公开，尚未发布正式 Release。请按下文自行构建开发预览版；国内镜像与真实更新下载仍待接入。
+源码已在 [GitHub](https://github.com/Yanni102x/Zhexii) 和 [Gitee](https://gitee.com/yanni102x/zhexii) 公开，尚未发布正式 Release。请按下文自行构建开发预览版；真实更新下载仍待接入。
 
 - 免安装 EXE 可直接运行，但需要系统具备 WebView2 Runtime。
 - “便携版”表示免安装，**数据仍在当前用户的应用数据目录中**，不会自动放在 EXE 旁。

@@ -2,7 +2,7 @@
 
 褶隙网页版可以添加到 iPhone、iPad、Android 和电脑的主屏幕。无需苹果开发者会员、App Store 审核或原生安装包。构建只需要 Node.js 24 和 pnpm 11.7.0，不需要 Mac、Xcode 或 Rust 编译环境。
 
-源码已在 [GitHub](https://github.com/Yanni102x/Zhexii) 公开，本地实现和 GitHub Pages 发布配置已经准备好，**尚未发布网站**。
+源码已在 [GitHub](https://github.com/Yanni102x/Zhexii) 和 [Gitee](https://gitee.com/yanni102x/zhexii) 公开，本地实现和 GitHub Pages 发布配置已经准备好，**尚未发布网站**。
 
 ## 功能与边界
 
