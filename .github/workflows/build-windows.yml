@@ -19,14 +19,18 @@ jobs:
     timeout-minutes: 45
     env:
       CARGO_TERM_COLOR: always
-      PEOPLES_TODO_TEST_TMP: ${{ runner.temp }}/peoples-todo-tests
-      CARGO_TARGET_DIR: ${{ runner.temp }}/peoples-todo-target
       RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Set temporary build paths
+        run: |
+          @(
+            "PEOPLES_TODO_TEST_TMP=$env:RUNNER_TEMP/peoples-todo-tests"
+            "CARGO_TARGET_DIR=$env:RUNNER_TEMP/peoples-todo-target"
+          ) | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Set up Node.js
         # actions/setup-node v7.1.0
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
