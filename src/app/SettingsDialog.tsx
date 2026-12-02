@@ -2,6 +2,7 @@ import { WebDataSettings } from '@/pwa/WebDataSettings';
 import { WebSyncSettings } from '@/pwa/WebSyncSettings';
 import { PwaSettings } from '@/pwa/PwaControls';
 import { LANGUAGE_SETTING, normalizeLanguage, systemMessage, t } from '@/lib/i18n';
+import { useBackDismiss } from '@/hooks/useBackDismiss';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Dialog, Field, Switch } from '@/components/ui';
 import { Icon, type IconName } from '@/components/Icon';
@@ -58,6 +59,7 @@ export function SettingsDialog({ onClose, mobile = false, focusUpdates = false }
   const heading = useRef<HTMLHeadingElement>(null);
   const lastSection = useRef<SettingsSection | null>(null);
   const [activeSection, setActiveSection] = useState<SettingsSection | null>(() => focusUpdates ? 'about' : mobile ? null : 'general');
+  useBackDismiss(mobile && activeSection !== null, () => setActiveSection(null));
   const [busy, setBusy] = useState(false);
   const [autostart, setAutostart] = useState(false);
   const [savingLanguage, setSavingLanguage] = useState(false);
@@ -136,6 +138,7 @@ export function SettingsDialog({ onClose, mobile = false, focusUpdates = false }
       className={cn('settings-dialog', mobile && 'settings-dialog--mobile')}
       width={820}
       onClose={onClose}
+      backDismissable={!mobile || activeSection === null}
       footer={
         <Button variant="soft" onClick={onClose}>{t("关闭")}</Button>
       }

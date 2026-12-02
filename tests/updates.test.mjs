@@ -234,3 +234,14 @@ test('simulation provides all three scenarios for both sources and supports canc
   await assert.rejects(pending, { name: 'AbortError' });
   await assert.rejects(simulateUpdateCheck(DEFAULT_UPDATE_CONFIG, abort.signal), { name: 'AbortError' });
 });
+
+test('simulated release includes complete repository-based notes and the Android settings back fix', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = simulateUpdateCheck(DEFAULT_UPDATE_CONFIG, new AbortController().signal);
+  t.mock.timers.tick(900);
+  const release = await pending;
+  assert.ok(release.notes.length >= 10);
+  assert.ok(release.notes.some((note) => note.includes('设置二级页面按系统返回键')));
+  assert.ok(release.notes.some((note) => note.includes('不包含附件、同步地址、密码或 Token')));
+  assert.ok(release.notes.some((note) => note.includes('不会访问发布仓库或安装更新')));
+});

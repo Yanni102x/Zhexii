@@ -1,6 +1,6 @@
 # 发布说明
 
-**当前状态：V 0.1.0 开发预览，源码已公开，尚未发布正式 Release，也尚不具备正式发布条件。** 公开源码仓库为 [Yanni102x/Zhexii](https://github.com/Yanni102x/Zhexii)，国内源码镜像为 [Gitee](https://gitee.com/yanni102x/zhexii)；以下二进制与网页发布步骤供后续使用。
+**当前状态：V 0.1.1 开发预览源码更新，尚未发布正式 Release，也尚不具备正式发布条件。** 公开源码仓库为 [Yanni102x/Zhexii](https://github.com/Yanni102x/Zhexii)，国内源码镜像为 [Gitee](https://gitee.com/yanni102x/zhexii)；本次版本说明见 [V 0.1.1 更新说明](release-notes-v0.1.1.md)，以下二进制与网页发布步骤供后续使用。
 
 发布前仍需完善功能并完成验收、接入真实 Release 与安装包国内镜像，以及用真实的检查、下载和安装流程替换原生版的本地模拟更新。现有测试和构建结果不代表这些工作已经完成。
 
@@ -33,7 +33,7 @@ GitHub 源码仓库与 Gitee 国内源码镜像已公开；原生版的软件更
 2. 使用白名单导出命令创建一个新的源码目录：
 
 ```sh
-pnpm source:export --output ../Zhexii-0.1.0-open-source
+pnpm source:export --output ../Zhexii-0.1.1-open-source
 ```
 
 目标必须位于原项目外，且尚不存在。导出不包含 `.git`、依赖、构建缓存、安装包、数据库、附件、备份和日志。文件校验清单写在目标目录旁，只记录相对路径和 SHA-256，不包含原机器路径。

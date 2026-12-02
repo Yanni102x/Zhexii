@@ -1,6 +1,6 @@
 [package]
 name = "peoples-todo"
-version = "0.1.0"
+version = "0.1.1"
 description = "褶隙 · Zhexii —— 本地优先的日常安排"
 authors = ["peoples-todo"]
 license = "MIT"

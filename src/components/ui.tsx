@@ -335,6 +335,7 @@ export function Dialog({
   onClose,
   width = 440,
   dismissable = true,
+  backDismissable = dismissable,
   className,
   autoFocusInput = true,
 }: {
@@ -345,13 +346,14 @@ export function Dialog({
   onClose: () => void;
   width?: number;
   dismissable?: boolean;
+  backDismissable?: boolean;
   className?: string;
   autoFocusInput?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  useBackDismiss(open && dismissable, onClose);
+  useBackDismiss(open && backDismissable, onClose);
 
   useEffect(() => {
     if (!open) return;

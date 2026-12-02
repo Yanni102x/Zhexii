@@ -1,8 +1,8 @@
 # 开源与源码更新指南
 
-当前产品名称为「褶隙 / Zhexii」，版本为 V 0.1.0，沿用仓库根目录的 [MIT 许可证](../LICENSE)。公开仓库为 [Yanni102x/Zhexii](https://github.com/Yanni102x/Zhexii)，国内源码镜像为 [yanni102x/zhexii](https://gitee.com/yanni102x/zhexii)。本指南说明源码范围、独立导出和后续更新方式。
+当前产品名称为「褶隙 / Zhexii」，版本为 V 0.1.1，沿用仓库根目录的 [MIT 许可证](../LICENSE)。公开仓库为 [Yanni102x/Zhexii](https://github.com/Yanni102x/Zhexii)，国内源码镜像为 [yanni102x/zhexii](https://gitee.com/yanni102x/zhexii)。本指南说明源码范围、独立导出和后续更新方式。
 
-**V 0.1.0 开发预览源码已公开，尚未发布正式 Release。** 功能仍在完善，Gitee 国内源码镜像已公开，真实更新链路尚待接入，原生版更新仍为本地模拟。源码公开和构建验证通过不代表功能已完善或已具备正式发布条件。
+**V 0.1.1 为开发预览源码更新，尚未发布正式 Release。** 功能仍在完善，真实更新链路尚待接入，原生版更新仍为本地模拟。源码公开和构建验证通过不代表功能已完善或已具备正式发布条件。完整变更见 [V 0.1.1 更新说明](release-notes-v0.1.1.md)。
 
 ## 源码包包含什么
 
@@ -54,7 +54,7 @@ Windows 构建工作流可手动触发，或由匹配当前版本的标签触发
 在工作副本中运行下列命令，可再次生成不含原 Git 历史的独立源码目录。目标必须位于项目外且尚不存在。
 
 ```sh
-pnpm source:export --output ../Zhexii-0.1.0-open-source
+pnpm source:export --output ../Zhexii-0.1.1-open-source
 ```
 
 修改代码、文档或配置后应重新执行扫描和导出。扫描规则与验证边界见 [公开源码检查记录](public-source-review.md)，敏感问题处理见 [安全说明](../SECURITY.md)。

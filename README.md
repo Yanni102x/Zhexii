@@ -4,7 +4,7 @@
 
 **收起纷繁，留一道余地。**
 
-**当前状态：V 0.1.0 开发预览，源码已公开，尚未发布正式 Release。** [GitHub 项目仓库](https://github.com/Yanni102x/Zhexii)与 [Gitee 国内源码镜像](https://gitee.com/yanni102x/zhexii)均已开放；功能仍在完善，真实更新链路尚未就绪。原生版的更新检查、版本说明和下载均为本地模拟；本地打包及测试通过不代表已达到正式发布条件。
+**当前状态：V 0.1.1 开发预览源码，尚未发布正式 Release。** [GitHub 项目仓库](https://github.com/Yanni102x/Zhexii)与 [Gitee 国内源码镜像](https://gitee.com/yanni102x/zhexii)均已开放；功能仍在完善，真实更新链路尚未就绪。原生版的更新检查、版本说明和下载均为本地模拟；本地打包及测试通过不代表已达到正式发布条件。本次更新见 [V 0.1.1 更新说明](docs/release-notes-v0.1.1.md)。
 
 当前应用与安装包采用「褶隙 / Zhexii」名称及折面图标。设计来源、动效和接入说明见 [品牌说明](docs/branding.md)，[图标与动态预览](docs/brand/zhexii/index.html)可查看完整方案。有限近似核查的范围与未完成事项见 [核查记录](docs/brand/zhexii/review.md)。
 

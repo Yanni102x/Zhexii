@@ -1,7 +1,7 @@
 {
   "name": "peoples-todo",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "褶隙 · Zhexii —— 本地优先的日常安排",
   "type": "module",
   "packageManager": "pnpm@11.7.0",
