@@ -1,0 +1,1261 @@
+[
+  {
+    "name": "newer task carries steps with fractional clock",
+    "local": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "remote": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "remote",
+      "updatedAt": "2026-01-01T00:00:00.001Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00.001Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "remote title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "remote step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "expected": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00.001Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00.001Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "remote title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "remote step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    }
+  },
+  {
+    "name": "equal instant keeps local task and steps",
+    "local": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "remote": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "remote title"
+        }
+      ],
+      "steps": [],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "expected": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    }
+  },
+  {
+    "name": "settings clock independent from task clock",
+    "local": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "remote": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-02T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "dark",
+        "language": "en-US"
+      },
+      "settingsUpdatedAt": "2026-01-02T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "expected": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-02T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "dark",
+        "language": "en-US"
+      },
+      "settingsUpdatedAt": "2026-01-02T00:00:00Z",
+      "groupTombstones": {}
+    }
+  },
+  {
+    "name": "group tombstone detaches list and wins over old group",
+    "local": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": "group",
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [
+        {
+          "id": "group",
+          "name": "group",
+          "sortOrder": 1,
+          "collapsed": false,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "remote": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-02T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {
+        "group": "2026-01-02T00:00:00Z"
+      }
+    },
+    "expected": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-02T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-02T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {
+        "group": "2026-01-02T00:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "task deletion and attachment tombstone survive",
+    "local": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "remote": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-02T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": "2026-01-02T00:00:00Z",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-02T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": "2026-01-02T00:00:00Z"
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "expected": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-02T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": "2026-01-02T00:00:00Z",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-02T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": "2026-01-02T00:00:00Z"
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    }
+  },
+  {
+    "name": "independently initialized default lists keep all tasks",
+    "local": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "remote": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "remote-list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "remote-task",
+          "listId": "remote-list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "remote-step",
+          "taskId": "remote-task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    },
+    "expected": {
+      "format": "peoples-todo/sync",
+      "version": 1,
+      "deviceId": "local",
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "lists": [
+        {
+          "id": "remote-list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        },
+        {
+          "id": "list",
+          "name": "任务",
+          "emoji": "📋",
+          "color": "red",
+          "groupId": null,
+          "isDefault": true,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "groups": [],
+      "tasks": [
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "remote-task",
+          "listId": "remote-list",
+          "title": "local title"
+        },
+        {
+          "note": "",
+          "isImportant": true,
+          "dueDate": "2026-11-26",
+          "reminderAt": null,
+          "repeatRule": null,
+          "myDayDate": null,
+          "myDayOrder": 2,
+          "completedAt": null,
+          "seriesId": null,
+          "flagSource": null,
+          "deletedAt": null,
+          "createdAt": "2026-01-01T00:00:00Z",
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "sortOrder": 1,
+          "id": "task",
+          "listId": "list",
+          "title": "local title"
+        }
+      ],
+      "steps": [
+        {
+          "id": "remote-step",
+          "taskId": "remote-task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        },
+        {
+          "id": "step",
+          "taskId": "task",
+          "title": "local step",
+          "completedAt": null,
+          "sortOrder": 1,
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "attachments": [
+        {
+          "id": "attachment",
+          "taskId": "task",
+          "name": "test.txt",
+          "size": 12,
+          "relPath": "test.txt",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "deletedAt": null
+        }
+      ],
+      "settings": {
+        "theme": "light"
+      },
+      "settingsUpdatedAt": "2026-01-01T00:00:00Z",
+      "groupTombstones": {}
+    }
+  }
+]

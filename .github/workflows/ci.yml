@@ -1,0 +1,62 @@
+name: Source checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      PEOPLES_TODO_TEST_TMP: ${{ runner.temp }}/peoples-todo-tests
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        # actions/setup-node v7.1.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@11.7.0
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check public source and version agreement
+        run: |
+          pnpm version:check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm privacy:check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test and build frontend
+        run: |
+          pnpm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm web:build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup override set 1.100.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test and check Rust
+        working-directory: src-tauri
+        run: |
+          cargo test --locked --lib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo check --locked --all-targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

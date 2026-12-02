@@ -1,0 +1,345 @@
+/* ==========================================================================
+   设计令牌 —— 浅深色骨架 + 可切换配色（经典三色 / 宣纸 / 中国古典色）
+   ========================================================================== */
+
+:root {
+  /* ---- 尺寸 ---- */
+  --sidebar-w: 268px;
+  --detail-w: 344px;
+  --row-h: 44px;
+  --topbar-h: 56px;
+
+  /* ---- 圆角 ---- */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --r-pill: 999px;
+
+  /* ---- 间距 ---- */
+  --s-1: 2px;
+  --s-2: 4px;
+  --s-3: 6px;
+  --s-4: 8px;
+  --s-5: 10px;
+  --s-6: 12px;
+  --s-7: 16px;
+  --s-8: 20px;
+  --s-9: 24px;
+  --s-10: 32px;
+  --s-11: 40px;
+
+  /* ---- 字体 ---- */
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC',
+    'Noto Sans SC', 'Hiragino Sans GB', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC',
+    system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', 'Consolas', 'SF Mono', ui-monospace, monospace;
+
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-15: 15px;
+  --fs-17: 17px;
+  --fs-20: 20px;
+  --fs-24: 24px;
+  --fs-30: 30px;
+
+  --lh-tight: 1.25;
+  --lh-normal: 1.5;
+  --lh-loose: 1.7;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+
+  /* ---- 动效 ---- */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-1: 100ms;
+  --dur-2: 160ms;
+  --dur-3: 240ms;
+
+  /* ---- 层级 ---- */
+  --z-sticky: 10;
+  --z-sidebar: 20;
+  --z-dropdown: 60;
+  --z-popover: 70;
+  --z-modal: 90;
+  --z-toast: 100;
+}
+
+/* ==========================  浅色（默认）  ========================== */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --canvas: #f5f5f7;
+  --sidebar: #f0f0f3;
+  --surface: #ffffff;
+  --surface-2: #fafafb;
+  --surface-sunken: #eeeef1;
+  --surface-inverse: #1c1c20;
+
+  --hover: rgba(18, 18, 22, 0.045);
+  --hover-strong: rgba(18, 18, 22, 0.07);
+  --active: rgba(18, 18, 22, 0.085);
+
+  --line: #e5e5ea;
+  --line-strong: #d5d5dc;
+
+  --text: #191920;
+  --text-2: #55555f;
+  --text-3: #8a8a94;
+  --text-4: #adadb6;
+  --text-inverse: #fbfbfc;
+
+  --star: #dd9c17;
+  --ok: #2c7a56;
+  --warn: #a96812;
+  --danger: #c1281f;
+
+  --sh-1: 0 1px 2px rgba(18, 18, 30, 0.06);
+  --sh-2: 0 2px 10px rgba(18, 18, 30, 0.08), 0 1px 2px rgba(18, 18, 30, 0.05);
+  --sh-3: 0 12px 34px rgba(18, 18, 30, 0.16), 0 2px 8px rgba(18, 18, 30, 0.08);
+
+  --overlay: rgba(20, 20, 26, 0.42);
+  --checker: #3a3a42;
+}
+
+/* ==========================  深色  ========================== */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #121214;
+  --sidebar: #171719;
+  --surface: #1c1c20;
+  --surface-2: #212126;
+  --surface-sunken: #131316;
+  --surface-inverse: #f2f2f4;
+
+  --hover: rgba(255, 255, 255, 0.055);
+  --hover-strong: rgba(255, 255, 255, 0.085);
+  --active: rgba(255, 255, 255, 0.11);
+
+  --line: #2a2a31;
+  --line-strong: #3a3a43;
+
+  --text: #ececf0;
+  --text-2: #a7a7b2;
+  --text-3: #7a7a85;
+  --text-4: #56565e;
+  --text-inverse: #171719;
+
+  --star: #e3b34c;
+  --ok: #52b283;
+  --warn: #d19a4a;
+  --danger: #e0685e;
+
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sh-2: 0 2px 12px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sh-3: 0 14px 40px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.5);
+
+  --overlay: rgba(0, 0, 0, 0.6);
+  --checker: #e6e6ea;
+}
+
+/* ==========================  清单色板  ========================== */
+:root {
+  --list-red: #c1281f;
+  --list-orange: #c9622a;
+  --list-amber: #c29118;
+  --list-olive: #7c8a2e;
+  --list-green: #3f7c46;
+  --list-teal: #2c7f7a;
+  --list-blue: #2f6fb0;
+  --list-indigo: #4b5aa8;
+  --list-violet: #77529b;
+  --list-magenta: #a8467c;
+  --list-slate: #66666f;
+}
+
+[data-theme='dark'] {
+  --list-red: #e0685e;
+  --list-orange: #dc8b56;
+  --list-amber: #d9ae4a;
+  --list-olive: #a8b563;
+  --list-green: #6aa772;
+  --list-teal: #5aa8a3;
+  --list-blue: #71a5d8;
+  --list-indigo: #8b96d3;
+  --list-violet: #a98cc8;
+  --list-magenta: #d082a8;
+  --list-slate: #9a9aa4;
+}
+
+/* ==========================  强调色主题  ========================== */
+
+/* 朱红（默认，people 为兼容既有设置的键名） */
+[data-accent='people'],
+:root:not([data-accent]) {
+  --accent: #c1281f;
+  --accent-press: #9f1d16;
+  --accent-fg: #ffffff;
+  --accent-soft: #fbebe9;
+  --accent-soft-fg: #9f1d16;
+  --accent-ring: rgba(193, 40, 31, 0.28);
+}
+[data-theme='dark'][data-accent='people'],
+[data-theme='dark']:root:not([data-accent]) {
+  --accent: #e26057;
+  --accent-press: #c94a41;
+  --accent-fg: #1a0d0c;
+  --accent-soft: #2e1a19;
+  --accent-soft-fg: #f0918a;
+  --accent-ring: rgba(226, 96, 87, 0.34);
+}
+
+/* 天青 */
+[data-accent='tianqing'] {
+  --accent: #3f7180;
+  --accent-press: #2e5966;
+  --accent-fg: #ffffff;
+  --accent-soft: #e7f0f2;
+  --accent-soft-fg: #2e5966;
+  --accent-ring: rgba(63, 113, 128, 0.28);
+}
+[data-theme='dark'][data-accent='tianqing'] {
+  --accent: #97c1c9;
+  --accent-press: #78a4ae;
+  --accent-fg: #10252b;
+  --accent-soft: #1a3037;
+  --accent-soft-fg: #b9d8dd;
+  --accent-ring: rgba(151, 193, 201, 0.32);
+}
+
+/* 苔绿 */
+[data-accent='moss'] {
+  --accent: #2c6f52;
+  --accent-press: #215740;
+  --accent-fg: #ffffff;
+  --accent-soft: #e8f2ec;
+  --accent-soft-fg: #215740;
+  --accent-ring: rgba(44, 111, 82, 0.26);
+}
+[data-theme='dark'][data-accent='moss'] {
+  --accent: #5fb389;
+  --accent-press: #479a72;
+  --accent-fg: #05170f;
+  --accent-soft: #16261e;
+  --accent-soft-fg: #8bcaa9;
+  --accent-ring: rgba(95, 179, 137, 0.32);
+}
+
+/* 宣纸主题：只定义暖纸底色，保留用户独立选择的配色。 */
+[data-theme='paper'] {
+  color-scheme: light;
+  --canvas: #eae2d1;
+  --sidebar: #e9e0ce;
+  --surface: #faf6eb;
+  --surface-2: #f5efdf;
+  --surface-sunken: #e6dcc7;
+  --surface-inverse: #302d27;
+  --hover: rgba(77, 65, 45, 0.05);
+  --hover-strong: rgba(77, 65, 45, 0.08);
+  --active: rgba(77, 65, 45, 0.11);
+  --line: #ded3bd;
+  --line-strong: #cbbda3;
+  --text: #302d27;
+  --text-2: #625a4b;
+  --text-3: #817460;
+  --text-4: #a59881;
+  --text-inverse: #faf6eb;
+}
+
+/* 朱砂 */
+[data-accent='cinnabar'] {
+  --accent: #a93832;
+  --accent-press: #862a25;
+  --accent-fg: #ffffff;
+  --accent-soft: #f8eae5;
+  --accent-soft-fg: #862a25;
+  --accent-ring: rgba(169, 56, 50, 0.28);
+}
+[data-theme='dark'][data-accent='cinnabar'] {
+  --accent: #ed8a79;
+  --accent-press: #d46e5e;
+  --accent-fg: #30110e;
+  --accent-soft: #39201b;
+  --accent-soft-fg: #f2ad9d;
+  --accent-ring: rgba(237, 138, 121, 0.32);
+}
+
+/* 青瓷 */
+[data-accent='celadon'] {
+  --accent: #3e7467;
+  --accent-press: #2c5a4f;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6f0e9;
+  --accent-soft-fg: #2c5a4f;
+  --accent-ring: rgba(62, 116, 103, 0.28);
+}
+[data-theme='dark'][data-accent='celadon'] {
+  --accent: #8bbdaf;
+  --accent-press: #6da191;
+  --accent-fg: #10251e;
+  --accent-soft: #1b3129;
+  --accent-soft-fg: #b1d8cb;
+  --accent-ring: rgba(139, 189, 175, 0.32);
+}
+
+/* 黛蓝 */
+[data-accent='indigo'] {
+  --accent: #405574;
+  --accent-press: #2e405b;
+  --accent-fg: #ffffff;
+  --accent-soft: #e9edf4;
+  --accent-soft-fg: #2e405b;
+  --accent-ring: rgba(64, 85, 116, 0.28);
+}
+[data-theme='dark'][data-accent='indigo'] {
+  --accent: #9db3d2;
+  --accent-press: #7e97bb;
+  --accent-fg: #142135;
+  --accent-soft: #202c3d;
+  --accent-soft-fg: #c1cfe4;
+  --accent-ring: rgba(157, 179, 210, 0.32);
+}
+
+/* 赭石 */
+[data-accent='ochre'] {
+  --accent: #8b543b;
+  --accent-press: #6c3e29;
+  --accent-fg: #ffffff;
+  --accent-soft: #f4eade;
+  --accent-soft-fg: #6c3e29;
+  --accent-ring: rgba(139, 84, 59, 0.28);
+}
+[data-theme='dark'][data-accent='ochre'] {
+  --accent: #d4a17b;
+  --accent-press: #b98460;
+  --accent-fg: #2c1b11;
+  --accent-soft: #382a20;
+  --accent-soft-fg: #e4c1a2;
+  --accent-ring: rgba(212, 161, 123, 0.32);
+}
+
+/* 藕荷 */
+[data-accent='lotus'] {
+  --accent: #875b78;
+  --accent-press: #6b435e;
+  --accent-fg: #ffffff;
+  --accent-soft: #f2e9ef;
+  --accent-soft-fg: #6b435e;
+  --accent-ring: rgba(135, 91, 120, 0.28);
+}
+[data-theme='dark'][data-accent='lotus'] {
+  --accent: #c8a0bd;
+  --accent-press: #ad83a2;
+  --accent-fg: #2a1825;
+  --accent-soft: #352332;
+  --accent-soft-fg: #e0c1d7;
+  --accent-ring: rgba(200, 160, 189, 0.32);
+}

@@ -1,0 +1,23 @@
+{
+  "candidate": "Zhexii",
+  "date": "2026-11-26",
+  "status": "design candidate; limited visual review only",
+  "sourceFiles": [
+    {
+      "file": "icon.svg",
+      "sha256": "6a102e41e14e4ecceb7ecce98ea5ead9f1b878975872c01c2bdbc8110a2414e5"
+    },
+    {
+      "file": "motion.css",
+      "sha256": "99dcbc990032c99da79956f7b8f38ba96e5b306f96e126ede54b58fc5d1923b4"
+    },
+    {
+      "file": "icon-animated.svg",
+      "sha256": "ddc283656df7c585711b639c91ab36d97ebfe958ec1730f4bd9c0bc894a228e8"
+    },
+    {
+      "file": "mark-mono.svg",
+      "sha256": "b77e57994c8d2fd20d84c32060bb547f2ba17e1146767653eb522aaaed712660"
+    }
+  ]
+}

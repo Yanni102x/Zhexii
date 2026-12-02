@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="390" viewBox="0 0 640 390" role="img" aria-label="褶隙图标构造说明">
+  <rect width="640" height="390" rx="12" fill="#eee6d6" />
+  <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#263d43" stroke-opacity=".07" /></pattern></defs>
+  <rect x="16" y="16" width="608" height="358" fill="url(#grid)" />
+  <g transform="translate(4 -18) scale(.84)">
+    <path d="M134 151Q130 126 154 133L337 182Q350 185 343 198L309 248 256 234 233 270 188 258 169 289Z" fill="#345761" />
+    <path d="M180 320 202 284 248 296 271 259 324 273 365 215Q390 294 342 356Q326 377 302 371L161 333Q145 329 143 311L132 248Z" fill="#233e47" />
+    <path d="M143 311 180 320 202 284 188 258 169 289 132 248Z" fill="#bd6649" />
+    <path d="m350 124 37 10q10 3 7 14l-8 27q-3 10-13 7l-40-11q-10-3-4-13l11-27q4-10 10-7Z" fill="#bd6649" />
+  </g>
+  <g fill="none" stroke="#899b97" stroke-width="1.2">
+    <path d="M207 119 352 70H410" /><path d="M214 199H410" /><path d="M138 231 350 298H410" /><path d="M308 111 360 117H410" />
+  </g>
+  <g font-family="Segoe UI, Microsoft YaHei UI, sans-serif" fill="#29454c">
+    <text x="422" y="73" font-size="13">01 / 倾斜上折面</text>
+    <text x="422" y="121" font-size="13">02 / 斜切悬片</text>
+    <text x="422" y="203" font-size="13">03 / 两级折缝</text>
+    <text x="422" y="302" font-size="13">04 / 铜色翻角</text>
+    <text x="38" y="352" font-size="10" letter-spacing="2">ZHEXII / CONSTRUCTION STUDY</text>
+  </g>
+</svg>

@@ -1,0 +1,10 @@
+# Optional local configuration. Copy to src-tauri/.cargo/config.toml only when needed.
+# This file contains no credentials; the local destination is intentionally ignored.
+[source.crates-io]
+replace-with = "rsproxy-sparse"
+
+[source.rsproxy-sparse]
+registry = "sparse+https://rsproxy.cn/index/"
+
+[net]
+git-fetch-with-cli = true

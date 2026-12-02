@@ -1,0 +1,19 @@
+.zhexii-upper {
+  transform-origin: 169px 289px;
+  animation: zhexii-unfold 7.2s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+.zhexii-tab {
+  transform-origin: 360px 154px;
+  animation: zhexii-hover 7.2s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+@keyframes zhexii-unfold {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(-3px, -4px) rotate(-1.2deg); }
+}
+@keyframes zhexii-hover {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(4px, -7px) rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zhexii-upper, .zhexii-tab { animation: none; }
+}

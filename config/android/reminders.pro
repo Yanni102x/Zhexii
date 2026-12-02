@@ -1,0 +1,3 @@
+-keep class cn.peoples.todo.ReminderPlugin { *; }
+-keep class cn.peoples.todo.ReminderArgs { *; }
+-keep class cn.peoples.todo.ReminderReceiver { *; }

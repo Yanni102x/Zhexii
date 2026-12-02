@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">褶隙 · Zhexii</title>
+  <desc id="desc">暖纸色底上，两片不等大的墨青折面由两级折缝分开，左下翻出铜色纸角，右上悬着一片斜切的小色块。</desc>
+  <defs>
+    <linearGradient id="paper" x1="80" y1="24" x2="432" y2="488" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FBF5E9" /><stop offset="1" stop-color="#E8D9BF" />
+    </linearGradient>
+    <linearGradient id="upper" x1="134" y1="133" x2="330" y2="270" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#466F77" /><stop offset="1" stop-color="#234550" />
+    </linearGradient>
+    <linearGradient id="lower" x1="169" y1="300" x2="355" y2="355" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#234550" /><stop offset="1" stop-color="#182F3A" />
+    </linearGradient>
+    <linearGradient id="fold" x1="138" y1="260" x2="194" y2="320" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E28B65" /><stop offset="1" stop-color="#BB5C3E" />
+    </linearGradient>
+    <linearGradient id="tab" x1="337" y1="127" x2="382" y2="184" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D97F58" /><stop offset="1" stop-color="#AF4B32" />
+    </linearGradient>
+  </defs>
+  <g id="tile">
+    <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#paper)" />
+    <rect x="24.5" y="24.5" width="463" height="463" rx="111.5" fill="none" stroke="#263D43" stroke-opacity=".1" />
+  </g>
+  <g id="mark">
+    <path class="zhexii-upper" d="M134 151Q130 126 154 133L337 182Q350 185 343 198L309 248 256 234 233 270 188 258 169 289Z" fill="url(#upper)" />
+    <path d="M180 320 202 284 248 296 271 259 324 273 365 215Q390 294 342 356Q326 377 302 371L161 333Q145 329 143 311L132 248Z" fill="url(#lower)" />
+    <path d="M143 311 180 320 202 284 188 258 169 289 132 248Z" fill="url(#fold)" />
+    <path class="zhexii-tab" d="m350 124 37 10q10 3 7 14l-8 27q-3 10-13 7l-40-11q-10-3-4-13l11-27q4-10 10-7Z" fill="url(#tab)" />
+  </g>
+</svg>

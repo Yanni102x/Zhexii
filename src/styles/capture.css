@@ -1,0 +1,146 @@
+/* 快速捕获窗：无边框小窗，内容就是一整块卡片 */
+
+html[data-window='capture'],
+html[data-window='capture'] body,
+html[data-window='capture'] #root {
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.capture {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+
+.capture__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  user-select: none;
+}
+
+.capture__mark {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.capture__title {
+  font-size: 12.5px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.02em;
+}
+
+.capture__hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-4);
+  white-space: nowrap;
+}
+
+.capture__input {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.55;
+  resize: none;
+  background: transparent;
+  border: 0;
+}
+
+.capture__input:focus {
+  outline: none;
+}
+
+.capture__error,
+.capture__success {
+  padding: 0 14px 6px;
+  font-size: 12px;
+}
+
+.capture__error {
+  color: var(--danger);
+}
+
+.capture__success {
+  color: var(--ok);
+}
+
+.capture__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px 7px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.capture__select {
+  height: 28px;
+  max-width: 170px;
+  padding: 0 6px;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+}
+
+.capture__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.capture__check input {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+}
+
+.capture__meta {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-4);
+  white-space: nowrap;
+}
+
+/* 设置里的快捷键录制按钮 */
+.shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 190px;
+  padding: 7px 11px;
+  font-size: 13px;
+  font-family: var(--font-mono);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  transition: border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
+}
+
+.shortcut:hover {
+  border-color: var(--text-4);
+}
+
+.shortcut.is-recording {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+  color: var(--accent);
+}

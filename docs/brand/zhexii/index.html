@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>褶隙 · Zhexii — 图标设计候选</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <style>
+    :root { color-scheme: light; --bg:#f5f0e6; --ink:#213c44; --muted:#6e7978; --line:#d6cebe; --shade:#ebe4d6; --copper:#ad573b; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family:'Segoe UI','Microsoft YaHei UI',sans-serif; }
+    body[data-theme="dark"] { color-scheme:dark; --bg:#182c34; --ink:#ede7db; --muted:#a8b9b7; --line:#40545a; --shade:#213a43; --copper:#ecaa83; }
+    main { max-width:1240px; margin:auto; padding:28px 52px 34px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:16px; padding-bottom:20px; border-bottom:1px solid var(--line); }
+    .edition { font-size:11px; letter-spacing:.16em; display:flex; align-items:center; gap:12px; }
+    .edition b { font-weight:500; color:var(--copper); }
+    .controls { display:flex; gap:8px; }
+    button { font:inherit; font-size:12px; padding:9px 14px; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:30px; cursor:pointer; }
+    button:hover { background:var(--shade); }
+    button:focus-visible { outline:2px solid var(--copper); outline-offset:3px; }
+    button:disabled { opacity:.7; cursor:default; }
+    .hero { display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:center; padding:45px 0 36px; }
+    .overline { color:var(--copper); font-size:11px; letter-spacing:.16em; margin:0 0 22px; }
+    h1 { margin:0 0 12px; font-family:'Noto Serif SC','Songti SC','SimSun',serif; font-size:80px; font-weight:400; line-height:1.14; letter-spacing:.12em; }
+    .latin { font-size:16px; letter-spacing:.4em; margin:0 0 28px; }
+    .tagline { font-size:25px; font-weight:400; line-height:1.65; letter-spacing:.06em; margin:0 0 18px; }
+    .intro { color:var(--muted); font-size:13px; line-height:1.9; margin:0; }
+    .art { position:relative; display:grid; justify-items:center; padding:0 16px; }
+    .art::before { content:''; position:absolute; inset:36px 14px 68px; border:1px solid var(--line); transform:rotate(15deg); border-radius:4px; }
+    .art img { position:relative; width:344px; height:344px; filter:drop-shadow(0 20px 24px #182f3a14); }
+    .art small { margin-top:24px; color:var(--muted); font-size:10px; letter-spacing:.1em; }
+    .specimens { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:30px; border-top:1px solid var(--line); padding-top:25px; }
+    h2 { font-size:10px; font-weight:500; letter-spacing:.12em; color:var(--muted); margin:0 0 18px; }
+    .sizes { display:flex; align-items:end; gap:20px; min-height:88px; }
+    figure { margin:0; }
+    .sizes figure { display:grid; justify-items:center; gap:10px; }
+    figcaption { font-size:10px; color:var(--muted); }
+    .mono-row { display:flex; align-items:center; gap:14px; }
+    .mono { width:92px; height:92px; background:#e6ddcc; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+    .mono img { width:116px; height:116px; flex:none; }
+    .mono-dark { background:#213c44; }
+    .mono-dark img { filter:brightness(0) invert(1); opacity:.9; }
+    .features { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+    .features li { display:flex; align-items:center; gap:12px; font-size:12px; }
+    .features span { color:var(--copper); font-family:Consolas,monospace; font-size:10px; }
+    .palette { display:flex; gap:5px; margin-top:14px; }
+    .palette i { width:26px; height:5px; border-radius:1px; }
+    .note { color:var(--muted); font-size:11px; line-height:1.8; margin:16px 0 0; }
+    .construction { margin-top:30px; display:grid; grid-template-columns:1fr 1fr; gap:28px; border-top:1px solid var(--line); padding-top:24px; align-items:center; }
+    .construction img { width:100%; max-width:460px; height:auto; }
+    .construction h3 { font-size:20px; font-weight:400; margin:0 0 13px; }
+    .construction p { font-size:12px; line-height:1.9; color:var(--muted); max-width:400px; }
+    footer { border-top:1px solid var(--line); padding-top:18px; margin-top:26px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; color:var(--muted); font-size:10px; line-height:1.8; }
+    a { color:inherit; text-underline-offset:4px; }
+    @media(max-width:760px) { main{padding:22px;}header{flex-wrap:wrap;}.hero{grid-template-columns:1fr;gap:26px;padding:30px 0;}.art{grid-row:1;}.art img{width:280px;height:280px;}.art::before{inset:26px 16px 62px;}h1{font-size:64px;}.specimens{grid-template-columns:1fr;gap:25px;}.construction{grid-template-columns:1fr;}.sizes{gap:22px;}.art small{margin-top:18px;}.hero{gap:34px;} }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="edition"><b>03 / ZHEXII</b><span>折面与留白 · 设计候选</span></div>
+    <div class="controls"><button id="motion" type="button" aria-pressed="true">暂停动效</button><button id="theme" type="button" aria-pressed="false">深色背景</button></div>
+  </header>
+  <section class="hero" aria-label="褶隙品牌设计">
+    <div>
+      <p class="overline">A FOLD. A LITTLE ROOM.</p>
+      <h1>褶隙</h1><p class="latin">ZHEXII</p>
+      <p class="tagline">收起纷繁，<br />留一道余地。</p>
+      <p class="intro">把日常折成有序的形状。<br />在两片折面之间，让下一步自然显现。</p>
+    </div>
+    <figure class="art"><img id="hero-icon" src="icon-animated.svg" width="344" height="344" alt="两片墨青折面、一条错位留白折缝、铜色翻角与右上悬片" /><small>7.2 秒轻缓展开 · 静态轮廓始终清晰</small></figure>
+  </section>
+  <section class="specimens" aria-label="图形验证">
+    <div>
+      <h2>01 / SMALL SCALE · 实际像素尺寸</h2>
+      <div class="sizes">
+        <figure><img src="icon-16.png" width="16" height="16" alt="16 像素" /><figcaption>16</figcaption></figure>
+        <figure><img src="icon-24.png" width="24" height="24" alt="24 像素" /><figcaption>24</figcaption></figure>
+        <figure><img src="icon-32.png" width="32" height="32" alt="32 像素" /><figcaption>32</figcaption></figure>
+        <figure><img src="icon-48.png" width="48" height="48" alt="48 像素" /><figcaption>48</figcaption></figure>
+        <figure><img src="icon-64.png" width="64" height="64" alt="64 像素" /><figcaption>64</figcaption></figure>
+      </div>
+      <p class="note">独立悬片与折缝在缩小后仍可辨认。</p>
+    </div>
+    <div>
+      <h2>02 / ONE COLOR · 单色也成立</h2>
+      <div class="mono-row"><div class="mono"><img src="mark-mono.svg" alt="深色单色标识" /></div><div class="mono mono-dark"><img src="mark-mono.svg" alt="浅色单色标识" /></div></div>
+    </div>
+    <div>
+      <h2>03 / THE SIGNATURE · 轮廓特征</h2>
+      <ol class="features"><li><span>01</span>不等大的倾斜折面</li><li><span>02</span>两级错位的留白折缝</li><li><span>03</span>左下翻角与右上悬片</li></ol>
+      <div class="palette" aria-label="暖纸、墨青、铜色"><i style="background:#e8d9bf"></i><i style="background:#466f77"></i><i style="background:#182f3a"></i><i style="background:#bb5c3e"></i></div>
+    </div>
+  </section>
+  <section class="construction" aria-label="设计构造">
+    <img src="construction.svg" width="640" height="390" alt="设计骨架：倾斜上折面、两级折缝、弧形下折面和独立悬片" />
+    <div><h3>让差异存在于形状本身。</h3><p>上折面偏直、下折面偏弧；两次折转构成不对称的间隙。右上悬片采用斜切轮廓，与左下翻角形成远距离呼应。</p><p>全部路径为本次直接绘制；图标中未嵌入第三方素材。已做有限样本比较，广泛反向检索与图形商标检索尚未完成。</p></div>
+  </section>
+  <footer><span>候选设计 · 2026.11.26 · <a href="review.md">制作与核查记录</a></span><span><a href="icon.svg">静态 SVG</a> / <a href="icon-animated.svg">动态 SVG</a> / <a href="icon-1024.png">高清 PNG</a> / <a href="icon.ico">Windows ICO</a></span></footer>
+</main>
+<script>
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const motionButton = document.getElementById('motion');
+const themeButton = document.getElementById('theme');
+let playing = !motionPreference.matches;
+function applyMotion() {
+  const active = playing && !motionPreference.matches;
+  document.getElementById('hero-icon').src = active ? 'icon-animated.svg' : 'icon.svg';
+  motionButton.textContent = motionPreference.matches ? '已减少动态效果' : active ? '暂停动效' : '播放动效';
+  motionButton.setAttribute('aria-pressed', String(active));
+  motionButton.disabled = motionPreference.matches;
+}
+motionButton.addEventListener('click', () => { playing = !playing; applyMotion(); });
+motionPreference.addEventListener('change', () => { playing = !motionPreference.matches; applyMotion(); });
+themeButton.addEventListener('click', () => {
+  const dark = document.body.dataset.theme !== 'dark';
+  document.body.dataset.theme = dark ? 'dark' : 'light';
+  themeButton.textContent = dark ? '浅色背景' : '深色背景';
+  themeButton.setAttribute('aria-pressed', String(dark));
+});
+applyMotion();
+</script>
+</body>
+</html>

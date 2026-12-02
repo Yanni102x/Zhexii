@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "人民的待办：默认桌面权限",
+  "platforms": ["windows", "linux", "macOS"],
+  "windows": [
+    "main",
+    "capture"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-title",
+    "notification:default",
+    "dialog:default",
+    "autostart:default"
+  ]
+}

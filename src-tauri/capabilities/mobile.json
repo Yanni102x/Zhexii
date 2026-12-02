@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "安卓版：任务持久化、同步事件与通知",
+  "platforms": ["android"],
+  "windows": ["main"],
+  "permissions": ["core:default", "notification:default", "dialog:default"]
+}

@@ -1,0 +1,21 @@
+name: 功能建议
+description: 描述希望解决的使用问题
+title: '[Feature] '
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 遇到的问题
+      description: 描述使用场景，避免包含私人任务或账户信息。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 已尝试的替代方式
