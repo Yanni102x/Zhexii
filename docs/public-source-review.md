@@ -4,7 +4,7 @@
 
 本次源码包含设置分类调整：外观位于“通用”，数据备份与同步配置集中在“数据与同步”。V 0.1.1 的 Android 内部构建号为 1008；本轮更新也修复了 Android 设置二级页面的系统返回行为。
 
-**公开状态：V 0.1.0 开发预览源码已于 2026-12-02 在 [GitHub](https://github.com/Yanni102x/Zhexii) 和 [Gitee](https://gitee.com/yanni102x/zhexii) 公开；V 0.1.1 源码更新已准备并完成本地检查，尚待上传，且未发布正式 Release。** 国内源码镜像已就绪；功能完善和真实更新链路仍待完成。本记录保留此前的源码检查与构建验证范围，不代表已满足正式发布条件。
+**公开状态：V 0.1.0 开发预览源码已于 2026-12-02 在 [GitHub](https://github.com/Yanni102x/Zhexii) 和 [Gitee](https://gitee.com/yanni102x/zhexii) 公开；V 0.1.1 源码更新已于 2026-12-02 推送至两个镜像，尚未发布正式 Release。** 国内源码镜像已就绪；功能完善和真实更新链路仍待完成。本记录保留此前的源码检查与构建验证范围，不代表已满足正式发布条件。
 
 本轮验证：版本检查通过（0.1.1，Android `versionCode` 1008）；隐私扫描检查 236 个文件、202 个文本文件，无发现；前端测试 104 项通过；Web 构建和 Android ARM64 调试 APK 构建通过。Android 构建出现 Android Gradle Plugin 旧 API 弃用警告。调试 APK 仅用于构建验证，不属于公开源码导出或正式发行包。
 
