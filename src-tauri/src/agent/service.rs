@@ -1,8 +1,9 @@
-use super::{output, repeat, rules, schema, AgentError, Result};
+use super::{output, rules, schema, AgentError, Result};
 use crate::{
-    commands::*,
+    completion::{self, MutationError},
     db,
     models::{List, Step, Task},
+    repository::*,
 };
 use chrono::Local;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
@@ -16,6 +17,7 @@ pub(super) struct Service {
 }
 
 impl Service {
+    /// 校验工具、写权限和参数后执行读或写；写操作在单个立即事务内完成业务变更与 requestId 指纹账本，匹配重试回放原结果，参数冲突拒绝复用。
     pub fn call(&mut self, name: &str, args: Value) -> Result<Value> {
         let catalog = schema::catalog(true);
         let tool = catalog
@@ -82,6 +84,7 @@ impl Service {
     }
 }
 
+/// 按对象键排序生成稳定 JSON 表示，用于相同参数请求的幂等指纹；数组顺序保持不变。
 fn canonical(value: &Value) -> String {
     match value {
         Value::Object(fields) => {
@@ -103,10 +106,12 @@ fn canonical(value: &Value) -> String {
     }
 }
 
+/// 读取指定参数的字符串值，缺失或非字符串时返回空串。
 fn text<'a>(args: &'a Value, key: &str) -> &'a str {
     args[key].as_str().unwrap_or("")
 }
 
+/// 去除首尾空白并拒绝空名称或标题。
 fn title(value: &Value) -> Result<String> {
     let title = value.as_str().unwrap_or("").trim();
     if title.is_empty() {
@@ -115,6 +120,7 @@ fn title(value: &Value) -> Result<String> {
     Ok(title.to_owned())
 }
 
+/// 按 ID 加载任务；不存在或已清理时返回 NOT_FOUND。
 fn task(c: &Connection, id: &str) -> Result<Task> {
     c.query_row(
         &format!("SELECT {TASK_COLS} FROM tasks WHERE id = ?1"),
@@ -125,6 +131,7 @@ fn task(c: &Connection, id: &str) -> Result<Task> {
     .ok_or_else(|| AgentError::new("NOT_FOUND", "任务不存在或已清理"))
 }
 
+/// 按 ID 加载清单；不存在或已清理时返回 NOT_FOUND。
 fn list(c: &Connection, id: &str) -> Result<List> {
     c.query_row(
         &format!("SELECT {LIST_COLS} FROM lists WHERE id = ?1"),
@@ -135,6 +142,7 @@ fn list(c: &Connection, id: &str) -> Result<List> {
     .ok_or_else(|| AgentError::new("NOT_FOUND", "清单不存在或已清理"))
 }
 
+/// 加载清单并拒绝已删除记录，供创建和移动等操作校验目标。
 fn active_list(c: &Connection, id: &str) -> Result<List> {
     let list = list(c, id)?;
     if list.deleted_at.is_some() {
@@ -146,6 +154,7 @@ fn active_list(c: &Connection, id: &str) -> Result<List> {
     Ok(list)
 }
 
+/// 按排序顺序读取任务的步骤。
 fn steps(c: &Connection, id: &str) -> Result<Vec<Step>> {
     Ok(c.prepare(&format!(
         "SELECT {STEP_COLS} FROM steps WHERE task_id = ?1 ORDER BY sort_order, id"
@@ -154,6 +163,7 @@ fn steps(c: &Connection, id: &str) -> Result<Vec<Step>> {
     .collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
+/// 组装任务详情、步骤、有效附件和所属清单状态；无法通过规则校验的旧重复规则以无效标记呈现。
 fn task_json(c: &Connection, task: &Task) -> Result<Value> {
     let mut value = json!(task);
     let rule = task
@@ -172,6 +182,7 @@ fn task_json(c: &Connection, task: &Task) -> Result<Value> {
     Ok(value)
 }
 
+/// 将 expectedUpdatedAt 与当前版本比较；过期修改返回 CONFLICT 和当前版本供调用方重读。
 fn check_version(actual: &str, args: &Value) -> Result<()> {
     if actual != text(args, "expectedUpdatedAt") {
         let mut error = AgentError::new(
@@ -184,6 +195,7 @@ fn check_version(actual: &str, args: &Value) -> Result<()> {
     Ok(())
 }
 
+/// 执行规则、清单和任务只读查询；应用视图/状态/搜索条件、分页及字段裁剪，返回当前数据库状态。
 fn read(c: &Connection, name: &str, args: &Value, today: &str, allow_write: bool) -> Result<Value> {
     match name {
         "arclet_get_rules" => {
@@ -315,14 +327,17 @@ fn read(c: &Connection, name: &str, args: &Value, today: &str, allow_write: bool
     }
 }
 
+/// 计算清单内未删除任务的下一个排序值。
 fn next_order(c: &Connection, list_id: &str) -> Result<f64> {
     Ok(c.query_row("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM tasks WHERE list_id = ?1 AND deleted_at IS NULL", [list_id], |r| r.get(0))?)
 }
 
+/// 计算指定日期我的一天任务的下一个排序值。
 fn day_order(c: &Connection, today: &str) -> Result<f64> {
     Ok(c.query_row("SELECT COALESCE(MAX(my_day_order), 0) + 1 FROM tasks WHERE my_day_date = ?1 AND deleted_at IS NULL", [today], |r| r.get(0))?)
 }
 
+/// 按 patch 中实际提供的字段更新任务；null 清除可空日期或重复规则，移动前校验目标清单并追加到末尾。
 fn patch_task(c: &Connection, task: &mut Task, patch: &Value, today: &str) -> Result<()> {
     if let Some(value) = patch.get("title") {
         task.title = title(value)?;
@@ -360,6 +375,7 @@ fn patch_task(c: &Connection, task: &mut Task, patch: &Value, today: &str) -> Re
     Ok(())
 }
 
+/// 在指定或当前有效默认清单中构造新任务，应用字段校验后写入当前事务。
 fn create_task(c: &Connection, args: &Value, today: &str) -> Result<Value> {
     let list_id = match args["listId"].as_str() {
         Some(id) => active_list(c, id)?.id,
@@ -392,56 +408,31 @@ fn create_task(c: &Connection, args: &Value, today: &str) -> Result<Value> {
     task_json(c, &task)
 }
 
-fn complete(c: &Connection, task: &mut Task, completed: bool, today: &str) -> Result<Value> {
-    let mut successor = Value::Null;
-    if task.completed_at.is_some() != completed {
-        let now = db::next_timestamp([task.updated_at.as_str()]);
-        task.updated_at = now.clone();
-        task.completed_at = completed.then(|| now.clone());
-        if completed {
-            if let Some(raw) = &task.repeat_rule {
-                let rule: Value = serde_json::from_str(raw)
-                    .map_err(|_| AgentError::invalid("已有重复规则损坏，请先修复或清除"))?;
-                schema::validate_repeat(&rule)?;
-                let from = task.due_date.as_deref().unwrap_or(today);
-                if let Some(next) = repeat::next_occurrence(&rule, from)? {
-                    let series = task.series_id.as_deref().unwrap_or(&task.id);
-                    let exists: bool = c.query_row("SELECT EXISTS(SELECT 1 FROM tasks WHERE id <> ?1 AND COALESCE(series_id, id) = ?2 AND deleted_at IS NULL AND due_date >= ?3)", params![task.id, series, next], |r| r.get(0))?;
-                    if !exists {
-                        let mut occurrence = task.clone();
-                        occurrence.id = db::new_id();
-                        occurrence.series_id = Some(series.into());
-                        occurrence.completed_at = None;
-                        occurrence.due_date = Some(next.clone());
-                        occurrence.reminder_at =
-                            repeat::shift_reminder(&task.reminder_at, from, &next)?;
-                        occurrence.my_day_date = (next == today).then(|| today.into());
-                        occurrence.my_day_order = if next == today {
-                            day_order(c, today)?
-                        } else {
-                            0.0
-                        };
-                        occurrence.created_at = now;
-                        upsert_task(c, &occurrence)?;
-                        for (index, step) in steps(c, &task.id)?.iter().enumerate() {
-                            c.execute("INSERT INTO steps (id, task_id, title, completed_at, sort_order, created_at) VALUES (?1, ?2, ?3, NULL, ?4, ?5)", params![db::new_id(), occurrence.id, step.title, index + 1, step.created_at])?;
-                        }
-                        successor = task_json(c, &occurrence)?;
-                    }
-                }
-            }
-        }
-        upsert_task(c, task)?;
+/// 将完成操作的参数错误和存储错误映射为 Agent 错误。
+fn mutation_error(error: MutationError) -> AgentError {
+    match error {
+        MutationError::Invalid(message) => AgentError::invalid(&message),
+        MutationError::Storage(error) => error.into(),
     }
-    Ok(json!({"task":task_json(c, task)?,"successor":successor}))
 }
 
+/// 委托共享完成逻辑；返回更新任务及可能产生的重复任务后继实例。
+fn complete(c: &Connection, task: Task, completed: bool, today: &str) -> Result<Value> {
+    let result = completion::complete_task(c, task, completed, today).map_err(mutation_error)?;
+    let successor = result
+        .successor
+        .as_ref()
+        .map(|task| task_json(c, task))
+        .transpose()?;
+    Ok(json!({"task":task_json(c, &result.task)?,"successor":successor}))
+}
+
+/// 校验步骤归属与重复 ID 后整体替换步骤；保留已有步骤标识及仍勾选时的完成时间，并由共享逻辑更新父任务。
 fn replace_steps(c: &Connection, task: &mut Task, args: &Value) -> Result<()> {
     let old = steps(c, &task.id)?;
     let mut seen = HashSet::new();
     let now = db::next_timestamp([task.updated_at.as_str()]);
     let mut next = Vec::new();
-    let mut added = false;
     for (index, value) in args["steps"].as_array().unwrap().iter().enumerate() {
         let previous = if let Some(id) = value["id"].as_str() {
             if !seen.insert(id) {
@@ -451,7 +442,6 @@ fn replace_steps(c: &Connection, task: &mut Task, args: &Value) -> Result<()> {
                 AgentError::new("NOT_FOUND", "步骤不属于此任务；新增步骤请省略 id")
             })?)
         } else {
-            added = true;
             None
         };
         let done = value["completed"].as_bool().unwrap();
@@ -476,19 +466,11 @@ fn replace_steps(c: &Connection, task: &mut Task, args: &Value) -> Result<()> {
                 .unwrap_or_else(|| now.clone()),
         });
     }
-    c.execute("DELETE FROM steps WHERE task_id = ?1", [&task.id])?;
-    for step in next {
-        c.execute("INSERT INTO steps (id, task_id, title, completed_at, sort_order, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![step.id, step.task_id, step.title, step.completed_at, step.sort_order, step.created_at])?;
-    }
-    task.updated_at = now;
-    if added {
-        task.completed_at = None;
-    }
-    upsert_task(c, task)?;
+    *task = completion::replace_steps(c, &task.id, &next).map_err(mutation_error)?;
     Ok(())
 }
 
+/// 按 patch 更新清单名称、外观和分组；分组 ID 必须存在，null 表示移出分组。
 fn patch_list(c: &Connection, list: &mut List, patch: &Value) -> Result<()> {
     if let Some(value) = patch.get("name") {
         list.name = title(value)?;
@@ -515,6 +497,7 @@ fn patch_list(c: &Connection, list: &mut List, patch: &Value) -> Result<()> {
     Ok(())
 }
 
+/// 在当前写事务中分派各类任务和清单变更；既有记录先检查版本，逐项委托事务内仓储操作。
 fn mutate(c: &Connection, name: &str, args: &Value, today: &str) -> Result<Value> {
     if name == "arclet_create_task" {
         return create_task(c, args, today);
@@ -553,8 +536,17 @@ fn mutate(c: &Connection, name: &str, args: &Value, today: &str) -> Result<Value
         }
         let mut affected = Vec::<String>::new();
         if name == "arclet_delete_list" {
-            if item.is_default {
-                return Err(AgentError::new("DEFAULT_LIST", "默认清单不能删除"));
+            if item.deleted_at.is_none()
+                && c.query_row(
+                    "SELECT COUNT(*) FROM lists WHERE id != ?1 AND deleted_at IS NULL",
+                    [&item.id],
+                    |row| row.get::<_, i64>(0),
+                )? == 0
+            {
+                return Err(AgentError::new(
+                    "LAST_LIST",
+                    "至少保留一个清单，请先新建其他清单",
+                ));
             }
             if item.deleted_at.is_none() {
                 affected = c.prepare("SELECT id FROM tasks WHERE list_id = ?1 AND deleted_at IS NULL ORDER BY id")?
@@ -587,7 +579,7 @@ fn mutate(c: &Connection, name: &str, args: &Value, today: &str) -> Result<Value
             upsert_task(c, &item)?;
         }
         "arclet_set_completed" => {
-            return complete(c, &mut item, args["completed"].as_bool().unwrap(), today)
+            return complete(c, item, args["completed"].as_bool().unwrap(), today)
         }
         "arclet_delete_task" | "arclet_restore_task" => {
             set_task_deleted(c, &item.id, name == "arclet_delete_task")?;

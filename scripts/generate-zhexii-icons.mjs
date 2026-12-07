@@ -22,13 +22,14 @@ const scratch = join(root, '.tmp');
 mkdirSync(scratch, { recursive: true });
 const temporary = mkdtempSync(join(scratch, 'zhexii-icons-'));
 try {
+  /** 调用 Tauri 图标工具转换指定源图，输出到临时目标目录并在工具失败时抛错。 */
   const render = (input, target, args = []) => execFileSync(process.execPath,
     [cli, 'icon', input, '--output', target, ...args], { cwd: root, stdio: 'pipe' });
   const desktop = join(temporary, 'desktop');
   const pngs = join(temporary, 'pngs');
   const monoPngs = join(temporary, 'mono');
   render(source, desktop);
-  render(source, pngs, [16, 24, 32, 48, 64, 128, 256, 512, 1024].flatMap(size => ['--png', String(size)]));
+  render(source, pngs, [16, 24, 32, 48, 64, 128, 256, 512, 1024].flatMap(/* 将每个像素尺寸展开为图标工具的 PNG 参数对 */ size => ['--png', String(size)]));
   render(join(output, 'mark-mono.svg'), monoPngs, ['--png', '512']);
   for (const size of [16, 24, 32, 48, 64, 128, 256, 512, 1024]) {
     copyFileSync(join(pngs, `${size}x${size}.png`), join(output, `icon-${size}.png`));
@@ -43,7 +44,7 @@ writeFileSync(join(output, 'provenance.json'), JSON.stringify({
   candidate: 'Zhexii',
   date: '2026-11-26',
   status: 'design candidate; limited visual review only',
-  sourceFiles: ['icon.svg', 'motion.css', 'icon-animated.svg', 'mark-mono.svg'].map(file => ({
+  sourceFiles: ['icon.svg', 'motion.css', 'icon-animated.svg', 'mark-mono.svg'].map(/* 为每份品牌源文件记录文件名和内容摘要，供来源追踪 */ file => ({
     file, sha256: createHash('sha256').update(readFileSync(join(output, file))).digest('hex'),
   })),
 }, null, 2) + '\n');

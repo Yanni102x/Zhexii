@@ -1,11 +1,23 @@
 //! 仅识别同款旧应用的窗口，用于解释跨版本快捷键占用；不关闭或操纵其他进程。
 
+/// 根据已知产品标题和 Tauri 窗口类筛选可能属于本应用的窗口。
 #[cfg(windows)]
 fn matches_window(title: &str, class_name: &str) -> bool {
     class_name == "Tauri Window"
-        && matches!(title, "褶隙" | "Zhexii" | "弧间" | "Arclet" | "人民的待办" | "PeoplesTodo" | "快速捕获" | "Quick capture")
+        && matches!(
+            title,
+            "褶隙"
+                | "Zhexii"
+                | "弧间"
+                | "Arclet"
+                | "人民的待办"
+                | "PeoplesTodo"
+                | "快速捕获"
+                | "Quick capture"
+        )
 }
 
+/// 同时校验窗口特征与已知程序文件名，兼容历史名称及带版本号的可执行文件。
 #[cfg(windows)]
 fn matches_application(path: &std::path::Path, title: &str, class_name: &str) -> bool {
     if !matches_window(title, class_name) {
@@ -24,6 +36,7 @@ fn matches_application(path: &std::path::Path, title: &str, class_name: &str) ->
         || (name.starts_with("zhexii-") && name.ends_with(".exe"))
 }
 
+/// 读取 Windows 文件版本资源中的首个可用产品名称；资源缺失、过大或读取失败时返回 None。
 #[cfg(windows)]
 fn product_name(path: &std::path::Path) -> Option<String> {
     use std::os::windows::ffi::OsStrExt;
@@ -86,6 +99,7 @@ fn product_name(path: &std::path::Path) -> Option<String> {
     None
 }
 
+/// 枚举其他进程的窗口，结合窗口、可执行文件名和产品资源识别并去重同款实例。
 #[cfg(windows)]
 pub(crate) fn other_instances() -> Vec<u32> {
     use std::path::PathBuf;
@@ -99,6 +113,8 @@ pub(crate) fn other_instances() -> Vec<u32> {
         },
     };
 
+    /// 同步枚举回调：检查窗口所属进程并将匹配的 PID 写入调用方提供的向量。
+    /// data 必须指向枚举期间有效的 Vec<u32>，打开的进程句柄在查询后关闭。
     unsafe extern "system" fn visit(window: HWND, data: LPARAM) -> i32 {
         // EnumWindows calls synchronously; data points to the Vec owned by this invocation.
         let found = unsafe { &mut *(data as *mut Vec<u32>) };
@@ -131,7 +147,10 @@ pub(crate) fn other_instances() -> Vec<u32> {
         if read != 0 {
             let path = PathBuf::from(String::from_utf16_lossy(&buffer[..length as usize]));
             if matches_application(&path, &title, &class)
-                && matches!(product_name(&path).as_deref(), Some("Zhexii" | "Arclet" | "PeoplesTodo"))
+                && matches!(
+                    product_name(&path).as_deref(),
+                    Some("Zhexii" | "Arclet" | "PeoplesTodo")
+                )
             {
                 found.push(pid);
             }
@@ -144,6 +163,7 @@ pub(crate) fn other_instances() -> Vec<u32> {
     found
 }
 
+/// 非 Windows 平台暂不探测其他实例，返回空列表。
 #[cfg(not(windows))]
 pub(crate) fn other_instances() -> Vec<u32> {
     Vec::new()
@@ -154,6 +174,7 @@ mod tests {
     use super::*;
     use std::path::Path;
 
+    /// 版本资源存在时验证读取名称非空，并在提供探测路径时校验产品名称及可选的实例检测结果。
     #[test]
     fn version_reader_matches_actual_windows_product_resource() {
         let executable = std::env::current_exe().unwrap();
@@ -176,6 +197,7 @@ mod tests {
         }
     }
 
+    /// 验证旧版应用识别必须同时匹配窗口类、标题和完整可执行文件名。
     #[test]
     fn old_app_detection_requires_matching_window_and_executable() {
         assert!(matches_application(
@@ -210,19 +232,61 @@ mod tests {
         ));
     }
 
+    /// 验证更名后的双语标题与历史名称均可识别，且排除备份文件、辅助库和无关窗口。
     #[test]
     fn renamed_app_detection_supports_both_languages_and_legacy_windows() {
-        for title in ["褶隙", "Zhexii", "弧间", "Arclet", "快速捕获", "Quick capture", "人民的待办", "PeoplesTodo"] {
-            for name in ["Zhexii.exe", "Zhexii-0.1.0-windows-x64.exe", "Arclet.exe", "Arclet-0.1.0-windows-x64.exe", "PeoplesTodo.exe"] {
+        for title in [
+            "褶隙",
+            "Zhexii",
+            "弧间",
+            "Arclet",
+            "快速捕获",
+            "Quick capture",
+            "人民的待办",
+            "PeoplesTodo",
+        ] {
+            for name in [
+                "Zhexii.exe",
+                "Zhexii-0.1.0-windows-x64.exe",
+                "Arclet.exe",
+                "Arclet-0.1.0-windows-x64.exe",
+                "PeoplesTodo.exe",
+            ] {
                 assert!(matches_application(Path::new(name), title, "Tauri Window"));
             }
         }
-        for name in ["other.exe", "Zhexii.exe.backup", "Zhexii-helper.dll", "Arclet.exe.backup", "Arclet-helper.dll"] {
-            assert!(!matches_application(Path::new(name), "褶隙", "Tauri Window"));
+        for name in [
+            "other.exe",
+            "Zhexii.exe.backup",
+            "Zhexii-helper.dll",
+            "Arclet.exe.backup",
+            "Arclet-helper.dll",
+        ] {
+            assert!(!matches_application(
+                Path::new(name),
+                "褶隙",
+                "Tauri Window"
+            ));
         }
-        assert!(!matches_application(Path::new("Arclet.exe"), "Other app", "Tauri Window"));
-        assert!(!matches_application(Path::new("Arclet.exe"), "Arclet", "Other Class"));
-        assert!(!matches_application(Path::new("Zhexii.exe"), "Other app", "Tauri Window"));
-        assert!(!matches_application(Path::new("Zhexii.exe"), "Zhexii", "Other Class"));
+        assert!(!matches_application(
+            Path::new("Arclet.exe"),
+            "Other app",
+            "Tauri Window"
+        ));
+        assert!(!matches_application(
+            Path::new("Arclet.exe"),
+            "Arclet",
+            "Other Class"
+        ));
+        assert!(!matches_application(
+            Path::new("Zhexii.exe"),
+            "Other app",
+            "Tauri Window"
+        ));
+        assert!(!matches_application(
+            Path::new("Zhexii.exe"),
+            "Zhexii",
+            "Other Class"
+        ));
     }
 }

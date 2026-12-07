@@ -29,6 +29,7 @@ import {
   useAppState,
 } from '@/data/store';
 
+/** 展示搜索、智能视图与分组清单，承接任务归类及分组、清单拖动排序。 */
 export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const state = useAppState();
   useToday();
@@ -40,24 +41,26 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Ctrl+F / 「/」由 App 派发过来，这里真正把它聚焦
-  useEffect(() => {
+  useEffect(/* 接收全局搜索快捷键派发的聚焦事件，并在卸载时解除监听。 */ () => {
+    /** 聚焦搜索框并选中已有查询，便于直接替换关键词。 */
     const focus = () => {
       searchRef.current?.focus();
       searchRef.current?.select();
     };
     window.addEventListener('pt:focus-search', focus);
-    return () => window.removeEventListener('pt:focus-search', focus);
+    return /* 侧栏卸载时解除搜索框的聚焦监听。 */ () => window.removeEventListener('pt:focus-search', focus);
   }, []);
   const addBtn = useRef<HTMLButtonElement>(null);
   const [addOpen, setAddOpen] = useState(false);
 
   const ungrouped = state.lists
-    .filter((l) => !l.groupId)
-    .sort((a, b) => a.sortOrder - b.sortOrder);
-  const groups = [...state.groups].sort((a, b) => a.sortOrder - b.sortOrder);
+    .filter(/* 只显示未加入分组的顶层清单。 */ (l) => !l.groupId)
+    .sort(/* 按清单保存的顺序排列顶层清单。 */ (a, b) => a.sortOrder - b.sortOrder);
+  const groups = [...state.groups].sort(/* 按分组保存的顺序排列侧栏分组。 */ (a, b) => a.sortOrder - b.sortOrder);
 
   const activeListId = state.view.kind === 'list' ? state.view.listId : null;
 
+  /** 非空分组名提交创建后清空草稿并退出新建状态，空白输入只退出。 */
   function submitNewGroup() {
     const name = draft.trim();
     if (name) createGroup(name);
@@ -76,7 +79,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           className="search__input"
           placeholder={t("搜索")}
           value={state.searchQuery}
-          onChange={(e) => {
+          onChange={/* 更新搜索查询；输入清空时返回我的一天。 */ (e) => {
             const q = e.target.value;
             openSearch(q);
             if (!q.trim()) setView({ kind: 'myday' });
@@ -88,7 +91,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             size={12}
             label={t("清除搜索")}
             className="search__clear"
-            onClick={() => {
+            onClick={/* 清除搜索查询并返回我的一天视图。 */ () => {
               openSearch('');
               setView({ kind: 'myday' });
             }}
@@ -102,8 +105,8 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           label={t("我的一天")}
           count={counts.myday}
           active={state.view.kind === 'myday'}
-          onClick={() => setView({ kind: 'myday' })}
-          onTaskDrop={(taskIds) => {
+          onClick={/* 切换到我的一天任务视图。 */ () => setView({ kind: 'myday' })}
+          onTaskDrop={/* 将拖入的单个或整组选中任务加入我的一天，并显示反馈。 */ (taskIds) => {
             addToMyDay(taskIds);
             showToast(t("已加入我的一天"));
           }}
@@ -113,8 +116,8 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           label={t("重要")}
           count={counts.important}
           active={state.view.kind === 'important'}
-          onClick={() => setView({ kind: 'important' })}
-          onTaskDrop={(taskIds) => {
+          onClick={/* 切换到重要任务视图。 */ () => setView({ kind: 'important' })}
+          onTaskDrop={/* 为拖入任务批量添加重要标记，并显示反馈。 */ (taskIds) => {
             markImportant(taskIds);
             showToast(t("已标记为重要"));
           }}
@@ -124,7 +127,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           label={t("计划")}
           count={counts.planned}
           active={state.view.kind === 'planned'}
-          onClick={() => setView({ kind: 'planned' })}
+          onClick={/* 切换到按日期分桶的计划视图。 */ () => setView({ kind: 'planned' })}
         />
       </nav>
 
@@ -136,15 +139,15 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           size={16}
           label={t("新建")}
           active={addOpen}
-          onClick={() => setAddOpen((v) => !v)}
+          onClick={/* 切换新建清单或分组的选择菜单。 */ () => setAddOpen(/* 反转新建菜单当前的展开状态。 */ (v) => !v)}
         />
         {addOpen && (
-          <Popover anchor={addBtn.current} align="end" onClose={() => setAddOpen(false)} width={168}>
+          <Popover anchor={addBtn.current} align="end" onClose={/* 新建浮层关闭时复位菜单状态。 */ () => setAddOpen(false)} width={168}>
             <MenuList
-              onDone={() => setAddOpen(false)}
+              onDone={/* 选完新建类型后收起菜单。 */ () => setAddOpen(false)}
               items={[
-                { key: 'list', label: t("新建清单"), icon: 'list', onSelect: () => setCreating('list') },
-                { key: 'group', label: t("新建分组"), icon: 'folder', onSelect: () => setCreating('group') },
+                { key: 'list', label: t("新建清单"), icon: 'list', onSelect: /* 打开新建清单对话框。 */ () => setCreating('list') },
+                { key: 'group', label: t("新建分组"), icon: 'folder', onSelect: /* 在侧栏显示分组名称输入框。 */ () => setCreating('group') },
               ]}
             />
           </Popover>
@@ -152,7 +155,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
       </div>
 
       <div className="lists">
-        {ungrouped.map((list) => (
+        {ungrouped.map(/* 渲染顶层清单行并传入同层清单，供拖动计算相邻位置。 */ (list) => (
           <ListRow
             key={list.id}
             list={list}
@@ -164,35 +167,35 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           />
         ))}
 
-        {groups.map((group) => {
+        {groups.map(/* 渲染分组标题、操作菜单及展开后的子清单。 */ (group) => {
           const children = state.lists
-            .filter((l) => l.groupId === group.id)
-            .sort((a, b) => a.sortOrder - b.sortOrder);
+            .filter(/* 只取属于当前分组的清单。 */ (l) => l.groupId === group.id)
+            .sort(/* 按保存顺序排列当前分组的子清单。 */ (a, b) => a.sortOrder - b.sortOrder);
           return (
             <div key={group.id} className={cn('group', groupOver === group.id && 'is-drop-target')}>
               <div
                 className="group__head-wrap"
                 draggable
-                onDragStart={(event) => {
+                onDragStart={/* 把当前分组标识写入拖动载荷和总线，启动分组排序。 */ (event) => {
                   event.dataTransfer.effectAllowed = 'move';
                   event.dataTransfer.setData('text/plain', group.id);
                   dragBus.groupId = group.id;
                 }}
-                onDragEnd={() => {
+                onDragEnd={/* 分组拖动结束时清除总线中的分组源。 */ () => {
                   dragBus.groupId = null;
                 }}
-                onDragOver={(event) => {
+                onDragOver={/* 仅接受其他分组拖入，并高亮当前分组作为排序目标。 */ (event) => {
                   if (!dragBus.groupId || dragBus.groupId === group.id) return;
                   event.preventDefault();
                   setGroupOver(group.id);
                 }}
-                onDragLeave={() => setGroupOver((prev) => (prev === group.id ? null : prev))}
-                onDrop={(event) => {
+                onDragLeave={/* 离开分组标题时尝试移除本分组的放置高亮。 */ () => setGroupOver(/* 仅清除本分组，保留已切换到别处分组的高亮。 */ (prev) => (prev === group.id ? null : prev))}
+                onDrop={/* 将拖入分组插到当前分组之前，并清除分组拖动状态。 */ (event) => {
                   event.preventDefault();
                   setGroupOver(null);
                   const moving = dragBus.groupId;
                   if (!moving || moving === group.id) return;
-                  const remaining = groups.filter((g) => g.id !== moving).map((g) => g.id);
+                  const remaining = groups.filter(/* 排除正在移动的分组，计算目标位置的相邻分组。 */ (g) => g.id !== moving).map(/* 提取剩余分组的有序标识。 */ (g) => g.id);
                   const index = remaining.indexOf(group.id);
                   moveGroup(moving, remaining[index - 1] ?? null, remaining[index] ?? null);
                   dragBus.groupId = null;
@@ -201,7 +204,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                 <button
                   type="button"
                   className="group__head"
-                  onClick={() => updateGroup(group.id, { collapsed: !group.collapsed })}
+                  onClick={/* 切换当前分组的折叠状态并保存。 */ () => updateGroup(group.id, { collapsed: !group.collapsed })}
                 >
                   <Icon name={group.collapsed ? 'chevronRight' : 'chevronDown'} size={13} />
                   <span className="group__name">{group.name}</span>
@@ -216,20 +219,20 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                       key: 'rename',
                       label: t("重命名分组"),
                       icon: 'pencil',
-                      onSelect: () => setRenamingGroup(group),
+                      onSelect: /* 将当前分组交给重命名对话框。 */ () => setRenamingGroup(group),
                     },
                     {
                       key: 'delete',
                       label: t("删除分组"),
                       icon: 'trash',
                       danger: true,
-                      onSelect: () => deleteGroup(group.id),
+                      onSelect: /* 删除当前分组。 */ () => deleteGroup(group.id),
                     },
                   ]}
                 />
               </div>
               {!group.collapsed &&
-                children.map((list) => (
+                children.map(/* 在展开的分组下渲染子清单，并传入同组排序上下文。 */ (list) => (
                   <ListRow
                     key={list.id}
                     list={list}
@@ -255,9 +258,9 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
               autoFocus
               placeholder={t("分组名称")}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={/* 更新新建分组的名称草稿。 */ (e) => setDraft(e.target.value)}
               onBlur={submitNewGroup}
-              onKeyDown={(e) => {
+              onKeyDown={/* 跳过输入法确认；回车创建分组，Escape 清空并退出创建。 */ (e) => {
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (e.key === 'Enter') {
                   submitNewGroup();
@@ -279,25 +282,26 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           icon={mode === 'dark' ? 'sun' : 'moon'}
           size={16}
           label={mode === 'dark' ? t("切换到浅色") : t("切换到深色")}
-          onClick={() => setTheme(mode === 'dark' ? 'light' : 'dark')}
+          onClick={/* 根据当前主题切换到浅色或深色固定主题。 */ () => setTheme(mode === 'dark' ? 'light' : 'dark')}
         />
         <span className="foot-brand" role="img" aria-label={t("褶隙")} title={t("褶隙")}>
           <AppIcon size={24} />
         </span>
       </div>
 
-      {creating === 'list' && <ListDialog onClose={() => setCreating(null)} />}
+      {creating === 'list' && <ListDialog onClose={/* 关闭新建清单对话框并退出创建状态。 */ () => setCreating(null)} />}
 
       {renamingGroup && (
         <GroupRenameDialog
           group={renamingGroup}
-          onClose={() => setRenamingGroup(null)}
+          onClose={/* 关闭分组重命名对话框并清除目标分组。 */ () => setRenamingGroup(null)}
         />
       )}
     </aside>
   );
 }
 
+/** 编辑分组名称，保存非空名称后关闭对话框。 */
 function GroupRenameDialog({ group, onClose }: { group: ListGroup; onClose: () => void }) {
   const [name, setName] = useState(group.name);
   return (
@@ -311,7 +315,7 @@ function GroupRenameDialog({ group, onClose }: { group: ListGroup; onClose: () =
           <Button variant="ghost" onClick={onClose}>{t("取消")}</Button>
           <Button
             variant="primary"
-            onClick={() => {
+            onClick={/* 保存修剪后的非空分组名，然后关闭对话框。 */ () => {
               if (name.trim()) updateGroup(group.id, { name: name.trim() });
               onClose();
             }}
@@ -324,8 +328,8 @@ function GroupRenameDialog({ group, onClose }: { group: ListGroup; onClose: () =
           className="input"
           value={name}
           autoFocus
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
+          onChange={/* 更新对话框中的分组名称草稿。 */ (e) => setName(e.target.value)}
+          onKeyDown={/* 输入法确认期间不保存，回车提交非空分组名并关闭。 */ (e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter' && name.trim()) {
               updateGroup(group.id, { name: name.trim() });
@@ -338,6 +342,7 @@ function GroupRenameDialog({ group, onClose }: { group: ListGroup; onClose: () =
   );
 }
 
+/** 展示智能视图入口，并在提供放置回调时接收单个或整组任务。 */
 function NavRow({
   icon,
   label,
@@ -360,13 +365,13 @@ function NavRow({
       type="button"
       className={cn('nav-row', active && 'is-active', over && 'is-drop-target')}
       onClick={onClick}
-      onDragOver={(event) => {
+      onDragOver={/* 仅在支持任务放置且存在拖动任务时允许放下并高亮。 */ (event) => {
         if (!onTaskDrop || !dragBus.taskId) return;
         event.preventDefault();
         setOver(true);
       }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(event) => {
+      onDragLeave={/* 指针离开智能视图入口时清除放置高亮。 */ () => setOver(false)}
+      onDrop={/* 向智能视图提交拖动任务组，阻止冒泡并清除任务拖动总线及高亮。 */ (event) => {
         if (!onTaskDrop || !dragBus.taskId) return;
         event.preventDefault();
         event.stopPropagation();
@@ -383,6 +388,7 @@ function NavRow({
   );
 }
 
+/** 展示清单计数及行内改名，支持接收任务和调整清单在分组中的位置。 */
 function ListRow({
   list,
   count,
@@ -405,13 +411,14 @@ function ListRow({
   const [edge, setEdge] = useState<'before' | 'after' | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  useEffect(/* 进入清单重命名时刷新草稿，等待输入框挂载后选中文本。 */ () => {
     if (editing) {
       setDraft(list.name);
-      requestAnimationFrame(() => inputRef.current?.select());
+      requestAnimationFrame(/* 输入框渲染后选中清单名称，便于直接替换。 */ () => inputRef.current?.select());
     }
   }, [editing, list.name]);
 
+  /** 保存非空清单名称并结束行内重命名，空白草稿只结束编辑。 */
   function commit() {
     const name = draft.trim();
     if (name) updateList(list.id, { name });
@@ -430,20 +437,20 @@ function ListRow({
       )}
       data-list-id={list.id}
       draggable={!editing}
-      onClick={() => setView({ kind: 'list', listId: list.id })}
+      onClick={/* 切换到该清单的任务视图。 */ () => setView({ kind: 'list', listId: list.id })}
       role="button"
       tabIndex={0}
-      onDragStart={(event) => {
+      onDragStart={/* 将当前清单标识写入载荷和总线，启动清单移动。 */ (event) => {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', list.id);
         dragBus.listId = list.id;
       }}
-      onDragEnd={() => {
+      onDragEnd={/* 清单拖动结束时清除拖动源、插入边缘及任务放置高亮。 */ () => {
         dragBus.listId = null;
         setEdge(null);
         setOver(false);
       }}
-      onDragOver={(event) => {
+      onDragOver={/* 拖入任务时高亮清单；拖入其他清单时按行中线标记前后插入位置。 */ (event) => {
         if (dragBus.taskId) {
           event.preventDefault();
           setOver(true);
@@ -454,11 +461,11 @@ function ListRow({
         const rect = event.currentTarget.getBoundingClientRect();
         setEdge(event.clientY > rect.top + rect.height / 2 ? 'after' : 'before');
       }}
-      onDragLeave={() => {
+      onDragLeave={/* 离开清单行时清除任务放置高亮及清单插入边缘。 */ () => {
         setOver(false);
         setEdge(null);
       }}
-      onDrop={(event) => {
+      onDrop={/* 将拖入任务逐个移到清单末尾，或按目标边缘调整拖入清单的分组和顺序。 */ (event) => {
         event.preventDefault();
         if (dragBus.taskId) {
           event.stopPropagation();
@@ -471,7 +478,7 @@ function ListRow({
         }
         const moving = dragBus.listId;
         if (!moving || moving === list.id || !edge) return;
-        const remaining = siblings.filter((item) => item.id !== moving).map((item) => item.id);
+        const remaining = siblings.filter(/* 排除正在移动的清单，计算目标同层位置。 */ (item) => item.id !== moving).map(/* 提取同层剩余清单的顺序标识。 */ (item) => item.id);
         const index = remaining.indexOf(list.id);
         const insertAt = edge === 'before' ? index : index + 1;
         const prevId = insertAt > 0 ? remaining[insertAt - 1] : null;
@@ -480,7 +487,7 @@ function ListRow({
         dragBus.listId = null;
         setEdge(null);
       }}
-      onKeyDown={(event) => {
+      onKeyDown={/* 清单行获得键盘焦点时允许回车打开该清单。 */ (event) => {
         if (event.key === 'Enter') setView({ kind: 'list', listId: list.id });
       }}
     >
@@ -498,10 +505,10 @@ function ListRow({
           ref={inputRef}
           className="list-row__input"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={/* 更新清单行内重命名草稿。 */ (e) => setDraft(e.target.value)}
           onBlur={commit}
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => {
+          onClick={/* 阻止改名输入框的点击触发清单导航。 */ (e) => e.stopPropagation()}
+          onKeyDown={/* 避开输入法并阻止行级快捷键；回车保存清单名，Escape 取消改名。 */ (e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
             e.stopPropagation();
             if (e.key === 'Enter') commit();
@@ -522,15 +529,14 @@ function ListRow({
                   key: 'rename',
                   label: t("重命名清单"),
                   icon: 'pencil',
-                  onSelect: () => startRenameList(list.id),
+                  onSelect: /* 激活当前清单的行内重命名输入框。 */ () => startRenameList(list.id),
                 },
                 {
                   key: 'delete',
                   label: t("删除清单"),
                   icon: 'trash',
                   danger: true,
-                  disabled: list.isDefault,
-                  onSelect: () => deleteList(list.id),
+                  onSelect: /* 删除当前清单。 */ () => deleteList(list.id),
                 },
               ]}
             />

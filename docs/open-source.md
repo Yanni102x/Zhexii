@@ -1,15 +1,15 @@
 # 开源与源码更新指南
 
-当前产品名称为「褶隙 / Zhexii」，版本为 V 0.1.1，沿用仓库根目录的 [MIT 许可证](../LICENSE)。公开仓库为 [Yanni102x/Zhexii](https://github.com/Yanni102x/Zhexii)，国内源码镜像为 [yanni102x/zhexii](https://gitee.com/yanni102x/zhexii)。本指南说明源码范围、独立导出和后续更新方式。
+当前产品名称为「褶隙 / Zhexii」，候选版本为 V 0.1.3，沿用仓库根目录的 [MIT 许可证](../LICENSE)。源码仓库地址为 [Yanni102x/Zhexii](https://github.com/Yanni102x/Zhexii)，国内源码镜像地址为 [yanni102x/zhexii](https://gitee.com/yanni102x/zhexii)。独立源码导出与远端可见性分别核验，公开仓库还需单独提供合法签名的 Release 才能用于在线更新。本指南说明源码范围、独立导出和后续更新方式。
 
-**V 0.1.1 为开发预览源码更新，尚未发布正式 Release。** 功能仍在完善，真实更新链路尚待接入，原生版更新仍为本地模拟。源码公开和构建验证通过不代表功能已完善或已具备正式发布条件。完整变更见 [V 0.1.1 更新说明](release-notes-v0.1.1.md)。
+**V 0.1.3 当前仅供未签名开发审阅，尚未正式发布。** 候选接入保存失败恢复、强制更新验签、桌面 CSP 与搜索优化；生产信任公钥仍为空，缺钥或缺签拒绝更新及正式签名发布。最终测试、构建与交付须按[本轮验证记录](update-validation-v0.1.3.md)的实际结果核对，真实 GUI、安装、重启与跨版本升级尚未执行。变更见 [V 0.1.3 更新说明](release-notes-v0.1.3.md)；[V 0.1.2 更新说明](release-notes-v0.1.2.md)和 V 0.1.1 的[清理审计](cleanup-review.md)保留为历史记录。
 
 ## 源码包包含什么
 
 - React / TypeScript 前端、Rust 后端、SQLite 迁移和原生配置。
 - 当前品牌图标、图形源文件、PWA 资源和生成脚本。
 - 依赖清单与锁文件、自动化测试、使用和开发文档。
-- 许可证、贡献指南、安全说明、问题模板和 GitHub 工作流。
+- MIT 许可证、[第三方许可清单](dependency-licenses.md)与原始声明、贡献指南、安全说明、问题模板和 GitHub 工作流。
 
 源码包不包含原 `.git`、私人提交身份、远端配置、用户任务、数据库、附件、备份、同步凭据、签名私钥、本机 SDK、依赖缓存或已构建程序。逐文件 SHA-256 清单位于源码目录旁的 `.manifest.json` 文件中。
 
@@ -41,7 +41,7 @@ cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets
 4. 保留已有版权与许可声明。引入第三方代码、字体或素材时，同时保留对应许可和来源说明。
 5. 首次推送后检查 Source checks 工作流。GitHub Actions、Pages 和 Release 均需在目标仓库中单独核对，源码导出不会创建远端仓库或自动公开发布。
 
-Windows 构建工作流可手动触发，或由匹配当前版本的标签触发；工作流只收集构建产物，不自动创建公开 Release。Pages 仅手动发布。更新下载目前仍是模拟实现，不能描述为已支持真实在线升级。
+Windows 构建工作流可手动触发，或由匹配当前版本的标签触发；第一阶段均只生成带 `UPDATE-REVIEW-ONLY.txt` 的未签名审阅 artifact，稳定 tag push 不自动创建公开 Release。第二阶段由原仓库精确稳定标签上的手动 dispatch 提供源 run、标签、原始元数据及签名；无 checkout publisher 核对构建来源与标签提交，使用固定生产公钥独立验签后才可发布，拒绝覆盖已有 Release。当前公钥为空，正式流程失败关闭；生产公钥、受控签名来源、隔离验收环境及 GUI/安装/发布授权仍待补齐。Gitee 二进制镜像需独立上传同一交付字节；Pages 仍仅手动发布。首次可信引导、残余标签竞态及发布条件见[发布说明](releasing.md)。
 
 ## 保留的兼容名称
 
@@ -54,7 +54,7 @@ Windows 构建工作流可手动触发，或由匹配当前版本的标签触发
 在工作副本中运行下列命令，可再次生成不含原 Git 历史的独立源码目录。目标必须位于项目外且尚不存在。
 
 ```sh
-pnpm source:export --output ../Zhexii-0.1.1-open-source
+pnpm source:export --output ../Zhexii-0.1.3-open-source
 ```
 
 修改代码、文档或配置后应重新执行扫描和导出。扫描规则与验证边界见 [公开源码检查记录](public-source-review.md)，敏感问题处理见 [安全说明](../SECURITY.md)。

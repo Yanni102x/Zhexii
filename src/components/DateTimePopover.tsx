@@ -7,6 +7,7 @@ import { todayISO, addDays } from '@/lib/date';
 
 export type DateMode = 'due' | 'reminder';
 
+/** 编辑截止日期或提醒日期时间，选择后即时回传，清除或完成时关闭浮层。 */
 export function DateTimePopover({
   anchor,
   mode,
@@ -23,12 +24,13 @@ export function DateTimePopover({
   onClose: () => void;
 }) {
   const today = todayISO();
-  const [datePart, setDatePart] = useState(() => {
+  const [datePart, setDatePart] = useState(/* 优先从当前值初始化日期，再回退到截止日或今天 */ () => {
     if (mode === 'due') return value ?? dueDate ?? today;
     return value ? value.slice(0, 10) : (dueDate ?? today);
   });
-  const [timePart, setTimePart] = useState(() => (mode === 'reminder' ? (value?.split('T')[1] ?? '09:00') : '09:00'));
+  const [timePart, setTimePart] = useState(/* 提醒模式沿用已有时间，其余情况默认上午九点 */ () => (mode === 'reminder' ? (value?.split('T')[1] ?? '09:00') : '09:00'));
 
+  /** 截止日选择后回传并关闭；提醒模式保留时间并即时回传。 */
   function pickDate(iso: string) {
     setDatePart(iso);
     if (mode === 'due') {
@@ -39,12 +41,14 @@ export function DateTimePopover({
     }
   }
 
+  /** 同时更新提醒日期和时间，并回传组合后的日期时间。 */
   function pickReminder(date: string, time: string) {
     setDatePart(date);
     setTimePart(time);
     onChange(`${date}T${time}`);
   }
 
+  /** 更新提醒时间，保留当前日期并回传组合值。 */
   function pickTime(time: string) {
     setTimePart(time);
     onChange(`${datePart}T${time}`);
@@ -55,15 +59,15 @@ export function DateTimePopover({
       <div className="panel">
         {mode === 'due' ? (
           <div className="panel__row panel__row--quick">
-            <QuickChip label={t("今天")} onClick={() => pickDate(today)} />
-            <QuickChip label={t("明天")} onClick={() => pickDate(addDays(today, 1))} />
-            <QuickChip label={t("下周一")} onClick={() => pickDate(nextMonday())} />
+            <QuickChip label={t("今天")} onClick={/* 将截止日设为今天 */ () => pickDate(today)} />
+            <QuickChip label={t("明天")} onClick={/* 将截止日设为明天 */ () => pickDate(addDays(today, 1))} />
+            <QuickChip label={t("下周一")} onClick={/* 将截止日设为下一个周一 */ () => pickDate(nextMonday())} />
           </div>
         ) : (
           <div className="panel__row panel__row--quick">
-            <QuickChip label={t("今天 9:00")} onClick={() => pickReminder(today, '09:00')} />
-            <QuickChip label={t("今天 18:00")} onClick={() => pickReminder(today, '18:00')} />
-            <QuickChip label={t("明天 9:00")} onClick={() => pickReminder(addDays(today, 1), '09:00')} />
+            <QuickChip label={t("今天 9:00")} onClick={/* 将提醒设为今天上午九点 */ () => pickReminder(today, '09:00')} />
+            <QuickChip label={t("今天 18:00")} onClick={/* 将提醒设为今天下午六点 */ () => pickReminder(today, '18:00')} />
+            <QuickChip label={t("明天 9:00")} onClick={/* 将提醒设为明天上午九点 */ () => pickReminder(addDays(today, 1), '09:00')} />
           </div>
         )}
 
@@ -76,7 +80,7 @@ export function DateTimePopover({
               type="time"
               className="input input--time"
               value={timePart}
-              onChange={(e) => pickTime(e.target.value || '09:00')}
+              onChange={/* 回传输入时间，清空时使用上午九点 */ (e) => pickTime(e.target.value || '09:00')}
             />
           </div>
         )}
@@ -85,7 +89,7 @@ export function DateTimePopover({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
+            onClick={/* 清除当前日期或提醒值并关闭浮层 */ () => {
               onChange(null);
               onClose();
             }}
@@ -98,6 +102,7 @@ export function DateTimePopover({
   );
 }
 
+/** 展示日期时间快捷选项，并透传点击行为。 */
 function QuickChip({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" className="chip" onClick={onClick}>
@@ -106,6 +111,7 @@ function QuickChip({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
+/** 返回今天之后的下一个周一；今天为周一时返回七天后。 */
 function nextMonday(): string {
   const d = new Date();
   const shift = (8 - d.getDay()) % 7 || 7;

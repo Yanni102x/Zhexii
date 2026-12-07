@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { collectPublicFiles, privateFileReason, projectRoot } from './public-files.mjs';
 import { scanSourceBytes } from './source-content.mjs';
 
+/** 审计公开源码的内容、编码和导出边界；严格模式另查目录内多余文件，返回问题而不输出命中值。 */
 export function auditPublicSource(root = projectRoot, { strict = false } = {}) {
   const files = collectPublicFiles(root);
   const findings = [];
@@ -14,10 +15,11 @@ export function auditPublicSource(root = projectRoot, { strict = false } = {}) {
     if (bytes.length > 2 * 1024 * 1024) findings.push({ file, issue: 'unexpected source file larger than 2 MiB' });
     const scan = scanSourceBytes(file, bytes);
     if (scan.text) textFiles++;
-    findings.push(...scan.findings.map(finding => ({ file, ...finding })));
+    findings.push(...scan.findings.map(/* 为字节扫描的问题补上所属公开文件路径 */ finding => ({ file, ...finding })));
   }
   if (strict) {
     const allowed = new Set(files);
+    /** 递归检查严格导出目录，记录私有路径、符号链接及公开清单之外的条目。 */
     const visit = (directory, prefix = '') => {
       for (const entry of readdirSync(directory)) {
         const name = prefix + entry;

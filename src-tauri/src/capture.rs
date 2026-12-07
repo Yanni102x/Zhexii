@@ -28,18 +28,23 @@ pub struct CaptureInfo {
 
 /// is_registered 只表示本应用拥有该组合，不查询其他进程的占用情况。
 trait ShortcutRegistrar {
+    /// 查询指定组合是否由本应用持有，不据此判断其他进程是否占用。
     fn is_registered(&self, shortcut: Shortcut) -> bool;
+    /// 为本应用注册组合，无法注册时返回错误；调用方还需核验实际持有状态。
     fn register(&mut self, shortcut: Shortcut) -> Result<(), String>;
+    /// 释放本应用注册的组合并报告错误，调用方需核验注册是否确已解除。
     fn unregister(&mut self, shortcut: Shortcut) -> Result<(), String>;
 }
 
 struct AppRegistrar<'a>(&'a AppHandle);
 
 impl ShortcutRegistrar for AppRegistrar<'_> {
+    /// 从 Tauri 快捷键插件查询本应用对组合的实际持有状态。
     fn is_registered(&self, shortcut: Shortcut) -> bool {
         self.0.global_shortcut().is_registered(shortcut)
     }
 
+    /// 委托 Tauri 插件注册全局组合，并将插件错误转为字符串。
     fn register(&mut self, shortcut: Shortcut) -> Result<(), String> {
         self.0
             .global_shortcut()
@@ -47,6 +52,7 @@ impl ShortcutRegistrar for AppRegistrar<'_> {
             .map_err(|e| e.to_string())
     }
 
+    /// 委托 Tauri 插件注销全局组合，并将插件错误转为字符串。
     fn unregister(&mut self, shortcut: Shortcut) -> Result<(), String> {
         self.0
             .global_shortcut()
@@ -55,6 +61,7 @@ impl ShortcutRegistrar for AppRegistrar<'_> {
     }
 }
 
+/// 读取单项捕获设置；记录不存在或查询失败时返回 None。
 fn setting(conn: &rusqlite::Connection, key: &str) -> Option<String> {
     conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
         r.get(0)
@@ -62,6 +69,7 @@ fn setting(conn: &rusqlite::Connection, key: &str) -> Option<String> {
     .ok()
 }
 
+/// 读取捕获快捷键与开关，缺失时使用默认组合并启用，只有 off 表示关闭。
 pub fn configured(conn: &rusqlite::Connection) -> (String, bool) {
     let combo = setting(conn, "capture.shortcut").unwrap_or_else(|| DEFAULT_COMBO.to_string());
     let enabled = setting(conn, "capture.enabled")
@@ -70,10 +78,12 @@ pub fn configured(conn: &rusqlite::Connection) -> (String, bool) {
     (combo, enabled)
 }
 
+/// 从持有列表剔除注册器已确认不再由本应用持有的组合。
 fn retain_registered(registrar: &impl ShortcutRegistrar, held: &mut Vec<Shortcut>) {
     held.retain(|shortcut| registrar.is_registered(*shortcut));
 }
 
+/// 将注册错误归纳为组合被占用或暂不可用的中文提示。
 fn registration_error(combo: &str, error: &str) -> String {
     if error.contains("already registered")
         || error.contains("AlreadyRegistered")
@@ -85,12 +95,14 @@ fn registration_error(combo: &str, error: &str) -> String {
     }
 }
 
+/// 若仍持有组合，生成沿用首个旧快捷键的补充提示。
 fn retained_note(held: &[Shortcut]) -> String {
     held.first()
         .map(|shortcut| format!("；已沿用原来的「{}」", shortcut.into_string()))
         .unwrap_or_default()
 }
 
+/// 注销组合后再次核验本应用已释放，避免插件返回成功却仍残留注册。
 fn unregister_checked(
     registrar: &mut impl ShortcutRegistrar,
     shortcut: Shortcut,
@@ -179,6 +191,7 @@ pub fn apply(app: &AppHandle, combo: &str, enabled: bool) -> Result<(), String> 
     apply_with(&mut AppRegistrar(app), &mut held, combo, enabled)
 }
 
+/// 仅在错误文本发生变化时保存捕获错误，避免重复写入同一设置。
 pub fn set_last_error(conn: &rusqlite::Connection, message: &str) -> rusqlite::Result<()> {
     if setting(conn, "capture.lastError").as_deref() == Some(message) {
         return Ok(());
@@ -221,6 +234,7 @@ fn save_configuration(
     transaction.commit()
 }
 
+/// 核对真实持有列表，若已有组合则保存实际生效配置并清除旧错误，否则返回请求状态。
 fn info_with(
     conn: &rusqlite::Connection,
     registrar: &impl ShortcutRegistrar,
@@ -268,6 +282,7 @@ fn info_with(
     }
 }
 
+/// 先切换快捷键注册再保存成功配置；失败时单独记录错误，成功后回读实际持有状态。
 fn configure_with(
     conn: &rusqlite::Connection,
     registrar: &mut impl ShortcutRegistrar,
@@ -285,6 +300,7 @@ fn configure_with(
     info_with(conn, registrar, held)
 }
 
+/// 将已有捕获窗口居中、显示并聚焦，随后通知前端准备输入；窗口操作失败时忽略。
 pub fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
         let _ = window.center();
@@ -294,6 +310,7 @@ pub fn show(app: &AppHandle) {
     }
 }
 
+/// 隐藏捕获窗口，并在主窗口存在时将焦点交还主窗口。
 pub fn hide(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
         let _ = window.hide();
@@ -303,16 +320,13 @@ pub fn hide(app: &AppHandle) {
     }
 }
 
-#[tauri::command]
-pub fn capture_open(app: AppHandle) {
-    show(&app);
-}
-
+/// 响应前端命令，隐藏快速捕获窗口并尝试恢复主窗口焦点。
 #[tauri::command]
 pub fn capture_hide(app: AppHandle) {
     hide(&app);
 }
 
+/// 按 ID 回读完整捕获任务，包含已删除记录，供幂等校验保留原始元数据。
 fn captured_task(conn: &Connection, id: &str) -> rusqlite::Result<Option<Task>> {
     conn.query_row("SELECT * FROM tasks WHERE id = ?1", [id], |row| {
         Ok(Task {
@@ -421,7 +435,7 @@ fn create_captured_task(
             updated_at: now,
             deleted_at: None,
         };
-        crate::commands::upsert_task(&tx, &task).map_err(|e| e.to_string())?;
+        crate::repository::upsert_task(&tx, &task).map_err(|e| e.to_string())?;
         captured_task(&tx, id)
             .map_err(|e| e.to_string())?
             .ok_or("未能确认快速捕获任务已保存")?
@@ -479,6 +493,7 @@ pub fn capture_info(db: State<'_, Db>, app: AppHandle) -> Result<CaptureInfo, St
     Ok(info)
 }
 
+/// 未持有快捷键且检测到其他实例时，补充可能由旧窗口占用的提示并隐藏底层错误。
 fn with_instance_notice(mut info: CaptureInfo, count: usize) -> CaptureInfo {
     info.other_instances = count;
     if count > 0 && info.enabled && !info.registered {
@@ -512,6 +527,8 @@ fn retry_with(
     }
 }
 
+/// 启动每三秒重试接管快捷键的后台线程，将注册操作调度到主线程。
+/// 主线程仅尝试获取数据库与快捷键锁；调度或应答通道失效时结束线程。
 pub fn spawn_registration_retry(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(3));

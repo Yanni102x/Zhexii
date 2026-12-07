@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 #[test]
+/// 逐个比较共享同步样例，验证 Rust 合并结果与原生协议预期一致。
 fn pwa_merge_matches_shared_native_protocol_fixtures() {
     let cases: serde_json::Value =
         serde_json::from_str(include_str!("../../tests/fixtures/sync-parity.json")).unwrap();
@@ -23,6 +24,7 @@ fn pwa_merge_matches_shared_native_protocol_fixtures() {
     }
 }
 
+/// 建立用于同步协议测试的合成清单、任务和步骤。
 fn fixture() -> Connection {
     let c = test_connection();
     c.execute_batch(
@@ -37,6 +39,47 @@ fn fixture() -> Connection {
     c
 }
 
+#[test]
+/// 验证旧设备重命名不撤销默认清单交接，且合并出无有效清单时拒绝落库。
+fn stale_device_list_rename_keeps_default_handoff_and_empty_merge_is_refused() {
+    let c = fixture();
+    let original = read_local(&c, "local").unwrap();
+    let mut local = original.clone();
+    let mut replacement = local.lists[0].clone();
+    replacement.id = "replacement".into();
+    replacement.is_default = false;
+    replacement.sort_order = 2.0;
+    local.lists.push(replacement.clone());
+    let mut remote = local.clone();
+    local.lists[0].is_default = false;
+    local.lists[0].deleted_at = Some("2026-01-02T00:00:00Z".into());
+    local.lists[0].updated_at = "2026-01-02T00:00:00Z".into();
+    local.lists[1].is_default = true;
+    local.lists[1].updated_at = "2026-01-02T00:00:00Z".into();
+    remote.lists[1].name = "renamed on stale device".into();
+    remote.lists[1].updated_at = "2026-01-03T00:00:00Z".into();
+    for merged in [merge(&local, &remote), merge(&remote, &local)] {
+        validate_doc(&merged).unwrap();
+        let active: Vec<_> = merged
+            .lists
+            .iter()
+            .filter(|list| list.deleted_at.is_none())
+            .collect();
+        assert_eq!(active.len(), 1);
+        assert_eq!(active[0].id, "replacement");
+        assert!(active[0].is_default);
+        assert_eq!(active[0].name, "renamed on stale device");
+    }
+    remote.lists[1].deleted_at = Some(remote.lists[1].updated_at.clone());
+    let empty = merge(&local, &remote);
+    assert!(validate_doc(&empty).is_err());
+    assert!(apply(&c, &empty).is_err());
+    assert!(read_local(&c, "local").unwrap().lists[0]
+        .deleted_at
+        .is_none());
+}
+
+/// 构造绑定到合成任务的附件记录。
 fn attachment(rel: &str) -> Attachment {
     Attachment {
         id: "attachment".into(),
@@ -49,6 +92,7 @@ fn attachment(rel: &str) -> Attachment {
     }
 }
 
+/// 创建含指定附件元数据的测试库、远端文件夹配置和本地附件目录。
 fn file_fixture(count: usize) -> (Connection, SyncConfig, PathBuf) {
     let c = fixture();
     let root = std::env::var_os("PEOPLES_TODO_TEST_TMP")
@@ -76,12 +120,14 @@ fn file_fixture(count: usize) -> (Connection, SyncConfig, PathBuf) {
     (c, cfg, files_dir)
 }
 
+/// 将文档中的附件相对路径写入测试本地目录作为合成文件。
 fn write_local_files(doc: &SyncDoc, files_dir: &Path) {
     for item in &doc.attachments {
         std::fs::write(files_dir.join(&item.rel_path), item.rel_path.as_bytes()).unwrap();
     }
 }
 
+/// 向远端写入不含附件元数据的文档，并返回原始 JSON 以检查失败时不变。
 fn seed_remote_without_attachments(c: &Connection, cfg: &SyncConfig) -> String {
     let mut remote = read_local(c, "remote").unwrap();
     remote.attachments.clear();
@@ -98,6 +144,7 @@ struct WebDavStub {
 }
 
 impl WebDavStub {
+    /// 启动回环 WebDAV 桩，在指定 HTTP 方法上注入传输失败并收集请求记录。
     fn failing_at(mut document: String, failing_method: &'static str) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -179,6 +226,7 @@ impl WebDavStub {
         Self { url, stop, worker }
     }
 
+    /// 停止 WebDAV 桩并返回最终文档和已接收请求。
     fn finish(self) -> (String, Vec<String>) {
         self.stop.store(true, Ordering::SeqCst);
         self.worker.join().unwrap()
@@ -186,6 +234,7 @@ impl WebDavStub {
 }
 
 #[test]
+/// 构造包含孤儿附件的非法文档，验证同步整体失败并回滚清单、任务和步骤变更。
 fn failed_sync_apply_rolls_back_all_changes_including_deleted_steps() {
     let c = fixture();
     let before = read_local(&c, "local").unwrap();
@@ -204,6 +253,7 @@ fn failed_sync_apply_rolls_back_all_changes_including_deleted_steps() {
 }
 
 #[test]
+/// 验证不安全附件路径与不支持的文档格式/版本在写库前被拒绝。
 fn sync_rejects_unsafe_attachment_paths_and_wrong_document_versions_before_writes() {
     let c = fixture();
     let before = read_local(&c, "local").unwrap();
@@ -239,6 +289,7 @@ fn sync_rejects_unsafe_attachment_paths_and_wrong_document_versions_before_write
 }
 
 #[test]
+/// 验证混合精度时间戳按实际时间比较，任务步骤一起取胜且附件删除时间参与合并。
 fn mixed_timestamp_precision_uses_real_time_and_keeps_task_steps_together() {
     let c = fixture();
     let local = read_local(&c, "local").unwrap();
@@ -267,6 +318,7 @@ fn mixed_timestamp_precision_uses_real_time_and_keeps_task_steps_together() {
 }
 
 #[test]
+/// 验证上传数量超过下载批次上限时仍全部先上传，再发布含完整附件清单的文档。
 fn sync_uploads_more_than_eight_attachments_before_publishing() {
     let count = MAX_FILE_OPS + 3;
     let (c, cfg, files_dir) = file_fixture(count);
@@ -288,6 +340,7 @@ fn sync_uploads_more_than_eight_attachments_before_publishing() {
 }
 
 #[test]
+/// 验证第九个附件缺失时阻止文档发布并保留原远端 JSON。
 fn missing_ninth_attachment_blocks_publication_and_preserves_remote_json() {
     let (c, cfg, files_dir) = file_fixture(MAX_FILE_OPS + 1);
     let mut local = read_local(&c, "local").unwrap();
@@ -307,6 +360,7 @@ fn missing_ninth_attachment_blocks_publication_and_preserves_remote_json() {
 }
 
 #[test]
+/// 验证首次同步缺少本地附件时不创建远端文档。
 fn missing_attachment_blocks_first_document_publication() {
     let (c, cfg, files_dir) = file_fixture(1);
 
@@ -317,6 +371,7 @@ fn missing_attachment_blocks_first_document_publication() {
 }
 
 #[test]
+/// 验证远端已有大量附件时发布不受下载批次限制，而本机仅拉取一批。
 fn existing_remote_attachments_allow_publication_beyond_download_batch() {
     let count = MAX_FILE_OPS + 3;
     let (c, cfg, files_dir) = file_fixture(count);
@@ -344,6 +399,7 @@ fn existing_remote_attachments_allow_publication_beyond_download_batch() {
 }
 
 #[test]
+/// 验证远端附件目标若是目录而非文件时阻止发布并保留文档。
 fn non_file_remote_attachment_blocks_publication() {
     let (c, cfg, files_dir) = file_fixture(1);
     let local = read_local(&c, "local").unwrap();
@@ -360,6 +416,7 @@ fn non_file_remote_attachment_blocks_publication() {
 }
 
 #[test]
+/// 验证 WebDAV 附件 HEAD 或 PUT 失败时不会 PUT 同步文档，且远端 JSON 不变。
 fn webdav_transfer_errors_block_document_put_and_preserve_remote_json() {
     for failing_method in ["HEAD", "PUT"] {
         let (c, mut cfg, files_dir) = file_fixture(1);
@@ -391,6 +448,7 @@ fn webdav_transfer_errors_block_document_put_and_preserve_remote_json() {
 }
 
 #[test]
+/// 验证 GitHub 提供方仅同步附件元数据，不传附件文件。
 fn github_keeps_metadata_only_attachment_contract() {
     let c = fixture();
     let mut doc = read_local(&c, "local").unwrap();
@@ -410,6 +468,7 @@ fn github_keeps_metadata_only_attachment_contract() {
     assert_eq!(push_files(&cfg, &doc, files_dir).unwrap(), 0);
 }
 
+/// 模拟 GitHub 文档缺失场景并返回读取结果与请求路径，以检查仓库和分支探测顺序。
 fn github_missing_document(branch_exists: bool) -> (Result<Option<String>, String>, Vec<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -480,6 +539,7 @@ fn github_missing_document(branch_exists: bool) -> (Result<Option<String>, Strin
 }
 
 #[test]
+/// 验证首次 GitHub 同步接受已存在的非默认分支并编码分支名。
 fn github_first_sync_accepts_an_existing_nondefault_branch_and_encodes_its_name() {
     let (result, requests) = github_missing_document(true);
     assert_eq!(result.unwrap(), None);
@@ -491,6 +551,7 @@ fn github_first_sync_accepts_an_existing_nondefault_branch_and_encodes_its_name(
 }
 
 #[test]
+/// 验证目标 GitHub 分支不存在时在任何写操作前返回错误。
 fn github_missing_branch_still_reports_an_error_before_writing() {
     let (result, requests) = github_missing_document(false);
     assert!(result.unwrap_err().contains("分支「feature/a&b」不存在"));
@@ -498,6 +559,7 @@ fn github_missing_branch_still_reports_an_error_before_writing() {
 }
 
 #[test]
+/// 验证共享设置使用独立更新时间，任务更新时间较新也不会覆盖较新的设置。
 fn settings_only_edits_survive_sync_and_task_edits_do_not_override_them() {
     let c = fixture();
     save_setting(&c, "theme", "light").unwrap();
@@ -528,6 +590,7 @@ fn settings_only_edits_survive_sync_and_task_edits_do_not_override_them() {
 }
 
 #[test]
+/// 验证更新配置和检查历史不上传、不被远端覆盖且不推进共享设置时钟。
 fn update_preferences_and_check_history_stay_on_the_current_device() {
     let c = fixture();
     save_setting(&c, "theme", "light").unwrap();
@@ -552,6 +615,7 @@ fn update_preferences_and_check_history_stay_on_the_current_device() {
 }
 
 #[test]
+/// 验证分组删除墓碑抵御旧设备复活，并兼容缺失新字段的旧文档。
 fn group_tombstones_survive_stale_devices_and_legacy_json() {
     let c = fixture();
     let mut stale = read_local(&c, "remote").unwrap();

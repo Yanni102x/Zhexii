@@ -17,6 +17,9 @@
 .pwa-notice p { margin: 8px 0 12px; color: var(--text-2); line-height: 1.6; overflow-wrap: anywhere; }
 .pwa-notice--error { border-color: var(--danger); }
 .pwa-notice--error strong { color: var(--danger); }
+.pwa-notice__failures { overflow-wrap: anywhere; }
+.pwa-notice__failures ul { margin: 8px 0; padding-left: 18px; }
+.pwa-notice__failures li + li { margin-top: 4px; }
 .pwa-status { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 14px 0; }
 .pwa-status__dot { flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
 .pwa-status__dot.is-ready { background: var(--ok); }

@@ -8,6 +8,7 @@ const sourceRoot = new URL('../src/', import.meta.url);
 // Run the application's TypeScript modules with Node's test runner, without a
 // second test framework or a separate compiled copy of the production logic.
 registerHooks({
+  /** 按 Node 模块加载规则将别名或相对源码路径解析为 TS 模块 */
   resolve(specifier, context, nextResolve) {
     if (specifier.startsWith('@/') || (specifier.startsWith('.') && context.parentURL?.includes('/src/'))) {
       const base = specifier.startsWith('@/')
@@ -20,6 +21,7 @@ registerHooks({
     }
     return nextResolve(specifier, context);
   },
+  /** 将应用 TypeScript 源文件转译为 Node 可执行模块 */
   load(url, context, nextLoad) {
     if (/\.tsx?$/.test(url)) {
       const source = ts.transpileModule(readFileSync(fileURLToPath(url), 'utf8'), {

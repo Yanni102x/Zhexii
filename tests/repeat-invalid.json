@@ -1,0 +1,20 @@
+[
+  null,
+  [],
+  {"kind":"daily","interval":"3"},
+  {"kind":"daily"},
+  {"kind":"daily","interval":null},
+  {"kind":"daily","interval":0},
+  {"kind":"daily","interval":100},
+  {"kind":"daily","interval":1.5},
+  {"kind":"daily","interval":true},
+  {"kind":"unknown","interval":1},
+  {"kind":"weekly","interval":1,"weekdays":[1,1]},
+  {"kind":"weekly","interval":1,"weekdays":["1"]},
+  {"kind":"weekly","interval":1,"weekdays":[7]},
+  {"kind":"weekly","interval":1,"weekdays":null},
+  {"kind":"daily","interval":1,"endDate":"2026-02-30"},
+  {"kind":"daily","interval":1,"endDate":42},
+  {"kind":"daily","interval":1,"endDate":"0099-01-01"},
+  {"kind":"daily","interval":1,"extra":true}
+]

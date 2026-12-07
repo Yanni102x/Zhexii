@@ -2,6 +2,19 @@ name: Build Windows artifacts
 
 on:
   workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: 'Signed publication only: successful stable-tag build run ID (empty builds an unsigned review)'
+        type: string
+      release_tag:
+        description: 'Signed publication only: exact stable source tag, e.g. v1.2.3'
+        type: string
+      metadata_base64:
+        description: 'Signed publication only: standard Base64 of original UTF-8 metadata, max 16 KiB decoded'
+        type: string
+      signature_base64:
+        description: 'Signed publication only: standard Base64 of raw 64-byte Ed25519 signature'
+        type: string
   push:
     tags:
       - 'v*'
@@ -15,12 +28,25 @@ concurrency:
 
 jobs:
   windows-x64:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.source_run_id == '' }}
     runs-on: windows-latest
     timeout-minutes: 45
+    outputs:
+      release-tag: ${{ steps.collect.outputs.release-tag }}
     env:
       CARGO_TERM_COLOR: always
       RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+      INPUT_METADATA: ${{ inputs.metadata_base64 }}
+      INPUT_SIGNATURE: ${{ inputs.signature_base64 }}
     steps:
+      - name: Validate unsigned review dispatch
+        run: |
+          # 未提供源运行时只能构建审阅包；部分签名输入不能被静默忽略。
+          if ($env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch' -and
+              ($env:INPUT_RELEASE_TAG -or $env:INPUT_METADATA -or $env:INPUT_SIGNATURE)) {
+            throw 'All four signed-publication inputs must be supplied together'
+          }
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,12 +98,231 @@ jobs:
       - name: Build standalone EXE and installer
         run: node node_modules/@tauri-apps/cli/tauri.js build --ci -- --locked
       - name: Collect exact artifacts and checksums
-        run: pnpm release:prepare
+        id: collect
+        run: |
+          # 第一阶段只生成带明确标记的审阅材料，外部签名必须针对其中的最终安装包。
+          pnpm release:prepare --unsigned-review
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 只输出严格版本目录；第二阶段另外核验原始稳定标签构建的来源。
+          $version = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+          if ($version -cnotmatch '\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?\z') {
+            throw 'Invalid release version'
+          }
+          "directory=release/v$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          if ($env:GITHUB_EVENT_NAME -ceq 'push' -and $env:GITHUB_REPOSITORY -ceq 'Yanni102x/Zhexii' -and
+              $env:GITHUB_REF -ceq "refs/tags/$env:RELEASE_TAG" -and
+              $env:RELEASE_TAG -cmatch '\Av(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\z') {
+            "release-tag=$env:RELEASE_TAG" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }
       - name: Upload reviewable artifacts
         # actions/upload-artifact v7.0.2
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: zhexii-windows-x64-${{ github.run_number }}
-          path: release/v*/
+          name: zhexii-windows-x64-unsigned-review-${{ github.run_number }}
+          path: ${{ steps.collect.outputs.directory }}/
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    # 第二阶段只接受当前稳定标签上的显式调用；源构建运行仍须独立通过 API 门禁。
+    needs: windows-x64
+    if: >-
+      ${{ always() && github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' &&
+          github.repository == 'Yanni102x/Zhexii' && inputs.source_run_id != '' &&
+          inputs.release_tag == github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      RELEASE_RUN_ID: ${{ inputs.source_run_id }}
+      UPDATE_METADATA_BASE64: ${{ inputs.metadata_base64 }}
+      UPDATE_SIGNATURE_BASE64: ${{ inputs.signature_base64 }}
+    steps:
+      - name: Verify source run artifacts and publish signed release
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import * as fs from 'node:fs';
+          import * as path from 'node:path';
+          import * as crypto from 'node:crypto';
+          import { execFileSync } from 'node:child_process';
+
+          // 固定公开信任根：维护者换钥时必须同时审阅 config/update-trust.json 与此处。
+          const PUBLISHER_TRUST = { schema: 1, keys: [] };
+
+          // 离线校验函数开始：测试直接提取此函数，不执行下载或发布命令。
+          /** 仅接受当前正式版本的扁平文件集合，并独立验证签名、完整 SHA 清单与架构。 */
+          function verifyDownloadedRelease(directory, version, trust = { schema: 1, keys: [] }, unsignedReview = false) {
+            if (typeof unsignedReview !== 'boolean') throw new Error('Unsigned review mode must be an explicit boolean.');
+            if (!/^(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/.test(version) || version.trim() !== version) throw new Error('Invalid release version.');
+            const gui = `Zhexii-${version}-windows-x64.exe`;
+            const installer = `Zhexii-${version}-windows-x64-setup.exe`;
+            const notes = `release-notes-v${version}.md`;
+            const metadataName = `Zhexii-${version}-windows-x64-update.json`;
+            const signatureName = `${metadataName}.sig`;
+            const required = [gui, installer, 'LICENSE', 'THIRD_PARTY_NOTICES.txt', 'README.txt', 'SHA256SUMS.txt',
+              ...(unsignedReview ? ['UPDATE-REVIEW-ONLY.txt'] : [metadataName, signatureName])];
+            const allowed = new Set([...required, 'arclet-agent.exe', notes]);
+            const directoryStat = fs.lstatSync(directory);
+            if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) throw new Error('Invalid release directory.');
+            const files = new Map();
+            for (const name of fs.readdirSync(directory)) {
+              if (!allowed.has(name) || path.basename(name) !== name || /[\\/:\r\n\0]/.test(name)) throw new Error('Unexpected release path.');
+              const file = path.join(directory, name);
+              const stat = fs.lstatSync(file);
+              if (stat.isSymbolicLink() || !stat.isFile() || !stat.size) throw new Error('Only nonempty regular release files are allowed.');
+              if ((name === metadataName && stat.size > 16 * 1024) || (name === signatureName && stat.size !== 64) ||
+                  (name === installer && stat.size > 256 * 1024 * 1024) || (name === 'SHA256SUMS.txt' && stat.size > 64 * 1024)) throw new Error('Release artifact size exceeds protocol limits.');
+              const bytes = fs.readFileSync(file);
+              if (bytes.length !== stat.size) throw new Error('Release file size changed while reading.');
+              files.set(name, bytes);
+            }
+            for (const name of required) if (!files.has(name)) throw new Error('Required release artifact missing.');
+            const installers = [...files.keys()].filter(/* 明确要求且仅允许一个当前版本安装包 */ (name) => name.endsWith('-setup.exe'));
+            if (installers.length !== 1 || installers[0] !== installer) throw new Error('Expected exactly one version-matched installer.');
+            const manifest = files.get('SHA256SUMS.txt').toString('utf8');
+            if (!manifest.endsWith('\n')) throw new Error('Invalid checksum manifest.');
+            const listed = new Set();
+            for (const line of manifest.replaceAll('\r\n', '\n').slice(0, -1).split('\n')) {
+              const match = /^([a-f0-9]{64})  ([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(line);
+              if (!match || match[0] !== line) throw new Error('Invalid checksum manifest entry.');
+              const [, hash, name] = match;
+              if (name === 'SHA256SUMS.txt' || !files.has(name) || listed.has(name)) throw new Error('Duplicate or unknown checksum entry.');
+              if (crypto.createHash('sha256').update(files.get(name)).digest('hex') !== hash) throw new Error('Release checksum mismatch.');
+              listed.add(name);
+            }
+            if (listed.size !== files.size - 1) throw new Error('Checksum manifest must cover every release artifact.');
+            if (unsignedReview) {
+              if (files.get('UPDATE-REVIEW-ONLY.txt').toString('utf8') !== 'UNSIGNED REVIEW ONLY - NOT FOR UPDATE OR RELEASE\n') throw new Error('Invalid unsigned review marker.');
+            } else {
+              // 公钥只取调用处固定配置，绝不从下载资产、输入或环境读取。
+              if (!trust || typeof trust !== 'object' || Array.isArray(trust) || Object.getPrototypeOf(trust) !== Object.prototype ||
+                  Object.keys(trust).sort().join(',') !== 'keys,schema' || trust.schema !== 1 ||
+                  !Array.isArray(trust.keys) || !trust.keys.length || trust.keys.length > 2) throw new Error('No valid fixed publisher trust keys.');
+              const ids = new Set();
+              const publicKeys = new Set();
+              const keys = trust.keys.map(/** 严格验证标准 Base64 原始公钥后交给 Node 成熟 Ed25519 实现 */ (key) => {
+                if (!key || typeof key !== 'object' || Array.isArray(key) || Object.getPrototypeOf(key) !== Object.prototype ||
+                    Object.keys(key).sort().join(',') !== 'id,publicKey' || typeof key.id !== 'string' || key.id.trim() !== key.id ||
+                    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(key.id) || ids.has(key.id) ||
+                    typeof key.publicKey !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(key.publicKey)) throw new Error('Invalid publisher trust key.');
+                const raw = Buffer.from(key.publicKey, 'base64');
+                if (raw.length !== 32 || raw.toString('base64') !== key.publicKey || publicKeys.has(key.publicKey)) throw new Error('Invalid publisher trust key.');
+                ids.add(key.id);
+                publicKeys.add(key.publicKey);
+                return crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: raw.toString('base64url') }, format: 'jwk' });
+              });
+              const metadataBytes = files.get(metadataName);
+              const signature = files.get(signatureName);
+              if (!keys.some(/** 对收到的全部原始元数据字节验签，包含末尾换行 */ (key) => crypto.verify(null, metadataBytes, key, signature))) throw new Error('Update signature verification failed.');
+              let metadata;
+              try { metadata = JSON.parse(metadataBytes.toString('utf8')); } catch { throw new Error('Invalid update metadata JSON.'); }
+              if (!metadata || Array.isArray(metadata) || metadata.schema !== 1 || metadata.product !== 'cn.peoples.todo' ||
+                  metadata.version !== version || metadata.platform !== 'windows' || metadata.arch !== 'x86_64' || metadata.installer !== installer ||
+                  !Number.isSafeInteger(metadata.size) || metadata.size < 1 || metadata.size > 256 * 1024 * 1024 ||
+                  typeof metadata.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(metadata.sha256) || metadata.sha256.length !== 64) throw new Error('Invalid update metadata identity or fields.');
+              const canonical = Buffer.from(JSON.stringify({ schema: 1, product: 'cn.peoples.todo', version, platform: 'windows', arch: 'x86_64',
+                installer, size: metadata.size, sha256: metadata.sha256 }) + '\n', 'utf8');
+              if (!canonical.equals(metadataBytes)) throw new Error('Update metadata must use the exact v1 UTF-8 encoding.');
+              if (metadata.size !== files.get(installer).length || metadata.sha256 !== crypto.createHash('sha256').update(files.get(installer)).digest('hex')) throw new Error('Signed installer size or SHA mismatch.');
+            }
+            /** 校验 PE 头并只对 GUI 和 Agent 强制 AMD64，允许 NSIS 的 PE32 引导程序。 */
+            function validatePe(bytes, x64) {
+              if (bytes.length < 64 || bytes.readUInt16LE(0) !== 0x5a4d) throw new Error('Expected a Windows PE executable.');
+              const offset = bytes.readUInt32LE(0x3c);
+              if (offset < 64 || offset > bytes.length - 26 || bytes.readUInt32LE(offset) !== 0x00004550) throw new Error('Invalid Windows PE header.');
+              const machine = bytes.readUInt16LE(offset + 4);
+              const size = bytes.readUInt16LE(offset + 20);
+              const magic = bytes.readUInt16LE(offset + 24);
+              if (size < 2 || size > bytes.length - offset - 24 || !((machine === 0x8664 && magic === 0x20b) || (machine === 0x14c && magic === 0x10b))) throw new Error('Invalid Windows PE optional header.');
+              if (x64 && machine !== 0x8664) throw new Error('Expected an x64 Windows payload.');
+            }
+            validatePe(files.get(gui), true);
+            validatePe(files.get(installer), false);
+            if (files.has('arclet-agent.exe')) validatePe(files.get('arclet-agent.exe'), true);
+            return {
+              assets: [...files.keys()].sort().map(/* 只为已验证的单层名称构造上传路径 */ (name) => path.join(directory, name)),
+              notes: path.join(directory, files.has(notes) ? notes : 'README.txt'),
+            };
+          }
+          // 离线校验函数结束。
+
+          // 发布上下文校验开始：只验证 API 对象，不发起网络或发布。
+          /** 将签名输入绑定到同仓库、同工作流、成功稳定标签构建及该标签当前提交。 */
+          function verifySourceRun(source, context) {
+            const stable = /^v(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/;
+            if (context.repo !== 'Yanni102x/Zhexii' || context.event !== 'workflow_dispatch' ||
+                !stable.test(context.tag) || context.tag.trim() !== context.tag || context.ref !== `refs/tags/${context.tag}` ||
+                !/^[1-9]\d*$/.test(context.run) || context.run.trim() !== context.run || String(source.id) !== context.run || source.repository?.full_name !== context.repo ||
+                source.event !== 'push' || source.status !== 'completed' || source.conclusion !== 'success' ||
+                source.path !== '.github/workflows/build-windows.yml' || source.workflow_id !== context.workflowId ||
+                source.head_branch !== context.tag || !/^[a-f0-9]{40}$/.test(source.head_sha) || source.head_sha.length !== 40 || source.head_sha !== context.tagCommit ||
+                context.dispatchCommit !== context.tagCommit || !Number.isSafeInteger(context.workflowId) || context.workflowId < 1 ||
+                !Number.isSafeInteger(source.run_number) || source.run_number < 1 || !Number.isSafeInteger(source.run_attempt) || source.run_attempt < 1) throw new Error('Invalid signed publication source run.');
+            return `zhexii-windows-x64-unsigned-review-${source.run_number}`;
+          }
+          /** 严格解码公开的分离签名输入，拒绝不规范 Base64 和超长内容。 */
+          function decodeSignatureInput(text, max, exact) {
+            if (typeof text !== 'string' || !text.length || text.length > Math.ceil(max / 3) * 4 ||
+                !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(text)) throw new Error('Invalid signed publication Base64.');
+            const bytes = Buffer.from(text, 'base64');
+            if (!bytes.length || bytes.length > max || (exact && bytes.length !== exact) || bytes.toString('base64') !== text) throw new Error('Invalid signed publication byte length.');
+            return bytes;
+          }
+          // 发布上下文校验结束。
+
+          const { GH_REPO: repo, RELEASE_TAG: tag, RELEASE_RUN_ID: run } = process.env;
+          const context = { repo, tag, run, event: process.env.GITHUB_EVENT_NAME, ref: process.env.GITHUB_REF, dispatchCommit: process.env.GITHUB_SHA };
+          if (repo !== 'Yanni102x/Zhexii' || context.event !== 'workflow_dispatch' || context.ref !== `refs/tags/${tag}` ||
+              !/^v(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/.test(tag) || tag.trim() !== tag || !/^[1-9]\d*$/.test(run) || run.trim() !== run) throw new Error('Invalid release context.');
+          // API 与输入都视为数据；不执行下载材料中的任何脚本，也不读其公钥。
+          /** 使用参数数组请求固定仓库 API，并解析公开 JSON 数据。 */
+          function api(endpoint) {
+            return JSON.parse(execFileSync('gh', ['api', `repos/${repo}/${endpoint}`], { encoding: 'utf8' }));
+          }
+          const source = api(`actions/runs/${run}`);
+          context.workflowId = api('actions/workflows/build-windows.yml').id;
+          /** 有界解引用标签并固定最终提交，发布前再次调用以缩小标签移动竞争窗口。 */
+          function tagCommit() {
+            let target = api(`git/ref/tags/${tag}`).object;
+            for (let depth = 0; target.type === 'tag' && depth < 4; depth++) {
+              if (!/^[a-f0-9]{40}$/.test(target.sha) || target.sha.length !== 40) throw new Error('Invalid annotated tag object.');
+              target = api(`git/tags/${target.sha}`).object;
+            }
+            if (target.type !== 'commit' || !/^[a-f0-9]{40}$/.test(target.sha) || target.sha.length !== 40) throw new Error('Tag does not resolve to a commit.');
+            return target.sha;
+          }
+          context.tagCommit = tagCommit();
+          const artifact = verifySourceRun(source, context);
+          const metadata = decodeSignatureInput(process.env.UPDATE_METADATA_BASE64, 16 * 1024);
+          const signature = decodeSignatureInput(process.env.UPDATE_SIGNATURE_BASE64, 64, 64);
+          const candidates = api(`actions/runs/${run}/artifacts?per_page=100`).artifacts.filter(/** 只选择当前源运行中唯一、未过期的精确命名附件 */ (entry) => entry.name === artifact && !entry.expired);
+          if (candidates.length !== 1) throw new Error('Expected one immutable source run artifact.');
+          const directory = path.join(process.env.RUNNER_TEMP, 'zhexii-release-source');
+          const signedDirectory = path.join(process.env.RUNNER_TEMP, 'zhexii-release-signed');
+          fs.mkdirSync(directory); // 独占新目录；重试不能混入旧产物或覆盖既有文件。
+          execFileSync('gh', ['run', 'download', run, '--repo', repo, '--name', artifact, '--dir', directory], { stdio: 'inherit' });
+          verifyDownloadedRelease(directory, tag.slice(1), PUBLISHER_TRUST, true);
+          fs.mkdirSync(signedDirectory);
+          for (const name of fs.readdirSync(directory)) {
+            if (name !== 'UPDATE-REVIEW-ONLY.txt' && name !== 'SHA256SUMS.txt') fs.writeFileSync(path.join(signedDirectory, name), fs.readFileSync(path.join(directory, name)), { flag: 'wx' });
+          }
+          const metadataName = `Zhexii-${tag.slice(1)}-windows-x64-update.json`;
+          fs.writeFileSync(path.join(signedDirectory, metadataName), metadata, { flag: 'wx' });
+          fs.writeFileSync(path.join(signedDirectory, `${metadataName}.sig`), signature, { flag: 'wx' });
+          const manifest = fs.readdirSync(signedDirectory).sort().map(/** 所有最终文件进入新清单，元数据与分离签名也不能省略 */ (name) =>
+            `${crypto.createHash('sha256').update(fs.readFileSync(path.join(signedDirectory, name))).digest('hex')}  ${name}\n`).join('');
+          fs.writeFileSync(path.join(signedDirectory, 'SHA256SUMS.txt'), manifest, { flag: 'wx' });
+          const verified = verifyDownloadedRelease(signedDirectory, tag.slice(1), PUBLISHER_TRUST);
+          const existing = execFileSync('gh', ['api', '--paginate', `repos/${repo}/releases`, '--jq', '.[].tag_name'], { encoding: 'utf8' }).split(/\r?\n/);
+          if (existing.includes(tag)) throw new Error('Release already exists; nothing was overwritten.');
+          if (tagCommit() !== context.tagCommit) throw new Error('Release tag changed after source verification.');
+          // 不使用覆盖上传；并发创建同标签时 GitHub 的创建接口也必须失败。
+          execFileSync('gh', ['release', 'create', tag, '--repo', repo, '--verify-tag', '--latest', '--title', `Zhexii ${tag}`,
+            '--notes-file', verified.notes, ...verified.assets], { stdio: 'inherit' });
+          NODE

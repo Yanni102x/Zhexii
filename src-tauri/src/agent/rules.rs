@@ -14,6 +14,7 @@ pub(super) const TOPICS: &[(&str, &str)] = &[
     ("limits", "能力边界"),
 ];
 
+/// 按主题从规则文档提取概览、全文或单节；未知主题报参数错误，文档缺节报存储错误。
 pub(super) fn text(topic: &str) -> Result<&'static str> {
     if topic == "overview" {
         return Ok(OVERVIEW);

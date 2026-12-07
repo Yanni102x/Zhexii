@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 pub(super) const PAGE_SIZE: usize = 20;
 const TITLE_CHARS: usize = 160;
 
+/// 按 fields 生成任务摘要；默认裁剪长标题并只返回计数，明确请求 all 或字段时才展开完整值。
 pub(super) fn task_view(task: &Value, fields: &[Value]) -> Value {
     if fields.iter().any(|field| field == "all") {
         return task.clone();
@@ -51,6 +52,7 @@ pub(super) fn task_view(task: &Value, fields: &[Value]) -> Value {
 
 /// Compact the public response after business logic/ledger replay, including old receipts.
 /// The ledger keeps the original operation result; reads still return the current state.
+/// 在业务操作或账本回放后压缩公开写响应；账本仍保存原结果，列表回执只保留有限 ID。
 pub(super) fn compact_write(name: &str, result: &mut Value) {
     if result["ok"] != true {
         return;

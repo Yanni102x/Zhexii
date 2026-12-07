@@ -40,6 +40,7 @@ import {
   backend,
 } from '@/data/store';
 
+/** 根据附件扩展名显示简短徽标，并用文件类别属性选择对应外观。 */
 function FileBadge({ name }: { name: string }) {
   const ext = (name.split('.').pop() ?? '').toLowerCase();
   const known = ext.length > 0 && ext.length <= 5 && name.includes('.');
@@ -50,6 +51,7 @@ function FileBadge({ name }: { name: string }) {
   );
 }
 
+/** 将常见扩展名归入文档、媒体、压缩包或代码等徽标类别，未知类型返回通用类别。 */
 function fileKind(ext: string): string {
   if (['pdf'].includes(ext)) return 'pdf';
   if (['doc', 'docx', 'rtf', 'odt'].includes(ext)) return 'doc';
@@ -65,14 +67,16 @@ function fileKind(ext: string): string {
   return 'other';
 }
 
+/** 找到当前详情目标任务；不存在时隐藏面板，切换任务时按标识重建编辑状态。 */
 export function TaskDetail({ mobile = false }: { mobile?: boolean }) {
   const state = useAppState();
-  const task = state.tasks.find((t) => t.id === state.detailId);
+  const task = state.tasks.find(/* 查找全局详情标识对应的任务。 */ (t) => t.id === state.detailId);
 
   if (!task) return null;
   return <TaskDetailBody key={task.id} task={task} mobile={mobile} />;
 }
 
+/** 编辑当前任务的标题、步骤和备注，提供日期、重复、归类及附件操作入口。 */
 function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
   const state = useAppState();
   const today = todayISO();
@@ -91,6 +95,7 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
   const [stepDragId, setStepDragId] = useState<string | null>(null);
   const [stepDrop, setStepDrop] = useState<{ id: string; edge: 'before' | 'after' } | null>(null);
 
+  /** 按目标步骤的前后边缘重排步骤标识，提交新顺序并清除拖动源与目标。 */
   function handleStepDrop(targetId: string) {
     if (!stepDragId || stepDragId === targetId) {
       setStepDragId(null);
@@ -98,7 +103,7 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
       return;
     }
     const edge = stepDrop?.id === targetId ? stepDrop.edge : 'after';
-    const ids = steps.map((s) => s.id).filter((id) => id !== stepDragId);
+    const ids = steps.map(/* 提取步骤当前显示顺序中的标识。 */ (s) => s.id).filter(/* 移除拖动源，为重新插入计算目标位置。 */ (id) => id !== stepDragId);
     const index = ids.indexOf(targetId);
     const insertAt = edge === 'before' ? index : index + 1;
     ids.splice(insertAt, 0, stepDragId);
@@ -112,8 +117,8 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
   const repeatBtn = useRef<HTMLButtonElement>(null);
   const moveBtn = useRef<HTMLButtonElement>(null);
 
-  const title = useField(task.title, (v) => setTitle(task.id, v));
-  const note = useField(task.note, (v) => setNote(task.id, v), 500);
+  const title = useField(task.title, /* 将标题字段提交值保存到当前任务。 */ (v) => setTitle(task.id, v));
+  const note = useField(task.note, /* 接收备注字段经防抖或失焦提交的值并保存。 */ (v) => setNote(task.id, v), 500);
 
   return (
     <aside className="detail">
@@ -121,7 +126,7 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
         <Checkbox
           checked={!!task.completedAt}
           label={task.completedAt ? t("标记为未完成") : t("标记为完成")}
-          onChange={() => toggleComplete(task.id)}
+          onChange={/* 切换当前任务的完成状态。 */ () => toggleComplete(task.id)}
         />
         <span className="detail__list">
           <span className="meta__dot" style={{ background: `var(--list-${list?.color ?? 'slate'})` }} />
@@ -134,22 +139,22 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
             label={t("重要")}
             tone={task.isImportant ? 'accent' : 'default'}
             className={cn('detail__star', task.isImportant && 'is-on')}
-            onClick={() => toggleImportant(task.id)}
+            onClick={/* 切换当前任务的重要标记。 */ () => toggleImportant(task.id)}
           />
-          <IconButton ref={moveBtn} icon="arrowRight" size={16} label={t("移动到其他清单")} onClick={() => setMoveOpen((v) => !v)} />
-          {!mobile && <IconButton icon="close" size={16} label={t("关闭")} onClick={() => openDetail(null)} />}
+          <IconButton ref={moveBtn} icon="arrowRight" size={16} label={t("移动到其他清单")} onClick={/* 切换当前任务的目标清单菜单。 */ () => setMoveOpen(/* 按上次状态反转移动菜单的展开状态。 */ (v) => !v)} />
+          {!mobile && <IconButton icon="close" size={16} label={t("关闭")} onClick={/* 从详情顶部关闭当前任务面板。 */ () => openDetail(null)} />}
         </div>
       </div>
 
       {moveOpen && (
-        <Popover anchor={moveBtn.current} align="end" onClose={() => setMoveOpen(false)} width={208}>
+        <Popover anchor={moveBtn.current} align="end" onClose={/* 关闭移动浮层并清除展开状态。 */ () => setMoveOpen(false)} width={208}>
           <MenuList
-            onDone={() => setMoveOpen(false)}
-            items={state.lists.map((l) => ({
+            onDone={/* 完成目标清单菜单操作后收起浮层。 */ () => setMoveOpen(false)}
+            items={state.lists.map(/* 为每个清单生成移动选项，并勾选当前所属清单。 */ (l) => ({
               key: l.id,
               label: displayListName(l),
               checked: l.id === task.listId,
-              onSelect: () => {
+              onSelect: /* 将选择限定为当前详情任务，再把它移动到目标清单。 */ () => {
                 setSelected([task.id]);
                 batchMoveToList(l.id);
               },
@@ -162,9 +167,9 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
         className={cn('detail__title', task.completedAt && 'is-done')}
         value={title.value}
         placeholder={t("任务标题")}
-        onChange={(e) => title.onChange(e.target.value)}
+        onChange={/* 更新标题字段的本地编辑值，交由字段 Hook 提交保存。 */ (e) => title.onChange(e.target.value)}
         onBlur={title.flush}
-        onKeyDown={(e) => {
+        onKeyDown={/* 避开输入法确认；回车阻止默认行为并失焦，触发标题提交。 */ (e) => {
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === 'Enter') {
             e.preventDefault();
@@ -174,20 +179,20 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
       />
 
       <div className="detail__steps">
-        {steps.map((step) => (
+        {steps.map(/* 渲染步骤编辑行，并绑定源标识、插入边缘和放置操作。 */ (step) => (
           <StepRow
             key={step.id}
             step={step}
             taskId={task.id}
             dropEdge={stepDrop?.id === step.id ? stepDrop.edge : null}
-            onDragStart={() => setStepDragId(step.id)}
-            onDragOver={(edge) =>
-              setStepDrop((prev) =>
+            onDragStart={/* 记录当前开始拖动的步骤，独立于后续经过的目标步骤。 */ () => setStepDragId(step.id)}
+            onDragOver={/* 将当前步骤和指针所在边缘写入放置目标。 */ (edge) =>
+              setStepDrop(/* 目标和边缘未变化时复用状态，减少拖动期间的更新。 */ (prev) =>
                 prev?.id === step.id && prev.edge === edge ? prev : { id: step.id, edge },
               )
             }
-            onDrop={() => handleStepDrop(step.id)}
-            onDragEnd={() => {
+            onDrop={/* 将拖动步骤放到当前步骤的标记边缘。 */ () => handleStepDrop(step.id)}
+            onDragEnd={/* 步骤拖动结束或取消后清空源与目标标记。 */ () => {
               setStepDragId(null);
               setStepDrop(null);
             }}
@@ -196,10 +201,10 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
         {addingStep ? (
           <AddStepInput
             taskId={task.id}
-            onDone={() => setAddingStep(false)}
+            onDone={/* 添加步骤结束时恢复添加按钮。 */ () => setAddingStep(false)}
           />
         ) : (
-          <button type="button" className="detail__add-step" onClick={() => setAddingStep(true)}>
+          <button type="button" className="detail__add-step" onClick={/* 显示并聚焦新增步骤输入框。 */ () => setAddingStep(true)}>
             <Icon name="plus" size={15} />{t("添加步骤")}</button>
         )}
       </div>
@@ -208,14 +213,14 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
         <button
           type="button"
           className={cn('drow', inMyDay && 'is-active')}
-          onClick={() => (inMyDay ? removeFromMyDay([task.id]) : addToMyDay([task.id]))}
+          onClick={/* 根据当前是否属于今天，在我的一天中加入或移除该任务。 */ () => (inMyDay ? removeFromMyDay([task.id]) : addToMyDay([task.id]))}
         >
           <Icon name="sun" size={16} />
           <span className="drow__label">{inMyDay ? t("从我的一天中移除") : t("添加到我的一天")}</span>
           {inMyDay && <Icon name="check" size={14} className="drow__check" />}
         </button>
 
-        <button ref={dueBtn} type="button" className="drow" onClick={() => setDueOpen((v) => !v)}>
+        <button ref={dueBtn} type="button" className="drow" onClick={/* 切换截止日期选择浮层。 */ () => setDueOpen(/* 反转截止日期浮层的展开状态。 */ (v) => !v)}>
           <Icon name="calendar" size={16} />
           <span className="drow__label">{t("截止日期")}</span>
           <span className={cn('drow__value', task.dueDate && 'is-set')}>
@@ -223,7 +228,7 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
           </span>
         </button>
 
-        <button ref={reminderBtn} type="button" className="drow" onClick={() => setReminderOpen((v) => !v)}>
+        <button ref={reminderBtn} type="button" className="drow" onClick={/* 切换提醒时间选择浮层。 */ () => setReminderOpen(/* 反转提醒时间浮层的展开状态。 */ (v) => !v)}>
           <Icon name="bell" size={16} />
           <span className="drow__label">{t("提醒我")}</span>
           <span className={cn('drow__value', task.reminderAt && 'is-set')}>
@@ -231,7 +236,7 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
           </span>
         </button>
 
-        <button ref={repeatBtn} type="button" className="drow" onClick={() => setRepeatOpen((v) => !v)}>
+        <button ref={repeatBtn} type="button" className="drow" onClick={/* 切换重复规则选择浮层。 */ () => setRepeatOpen(/* 反转重复规则浮层的展开状态。 */ (v) => !v)}>
           <Icon name="repeat" size={16} />
           <span className="drow__label">{t("重复")}</span>
           <span className={cn('drow__value', repeat && 'is-set')}>{repeat ? describeRepeat(repeat) : t("添加")}</span>
@@ -240,7 +245,7 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
         {backend.kind === 'tauri' && !isMobileNative() && <button
           type="button"
           className="drow"
-          onClick={() => void pickAttachments(task.id)}
+          onClick={/* 为当前任务启动桌面附件选择流程。 */ () => void pickAttachments(task.id)}
           title={t("单个文件上限 25 MB")}
         >
           <Icon name="clip" size={16} />
@@ -250,14 +255,14 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
 
         {attachments.length > 0 && (
           <div className="attach-list">
-            {attachments.map((item) => (
+            {attachments.map(/* 渲染附件类型、名称、大小及可用的附件操作。 */ (item) => (
               <div key={item.id} className="attach">
                 <FileBadge name={item.name} />
                 <button
                   type="button"
                   className="attach__name"
                   title={item.name}
-                  onClick={() => !isMobileNative() && openAttachment(item.id)}
+                  onClick={/* 在非移动原生环境下打开该附件。 */ () => !isMobileNative() && openAttachment(item.id)}
                   disabled={isMobileNative()}
                 >
                   {item.name}
@@ -268,20 +273,20 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
                   size={14}
                   buttonClassName="attach__menu"
                   items={[
-                    { key: 'open', label: t("打开"), icon: 'arrowRight', disabled: isMobileNative(), onSelect: () => openAttachment(item.id) },
+                    { key: 'open', label: t("打开"), icon: 'arrowRight', disabled: isMobileNative(), onSelect: /* 从附件菜单请求打开当前附件。 */ () => openAttachment(item.id) },
                     {
                       key: 'reveal',
                       label: t("在文件夹中显示"),
                       icon: 'folder',
                       disabled: isMobileNative(),
-                      onSelect: () => revealAttachment(item.id),
+                      onSelect: /* 在系统文件夹中定位当前附件。 */ () => revealAttachment(item.id),
                     },
                     {
                       key: 'remove',
                       label: t("移除附件"),
                       icon: 'trash',
                       danger: true,
-                      onSelect: () => removeAttachment(item.id),
+                      onSelect: /* 从当前任务移除该附件。 */ () => removeAttachment(item.id),
                     },
                   ]}
                 />
@@ -299,7 +304,7 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
           placeholder={t("添加备注")}
           value={note.value}
           rows={3}
-          onChange={(e) => note.onChange(e.target.value)}
+          onChange={/* 更新备注字段的本地编辑值，交由字段 Hook 防抖提交。 */ (e) => note.onChange(e.target.value)}
           onBlur={note.flush}
         />
       </div>
@@ -314,14 +319,14 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
               key: 'select',
               label: t("选择此任务"),
               icon: 'check' as const,
-              onSelect: () => setSelected([task.id]),
+              onSelect: /* 将当前详情任务设为唯一选中项。 */ () => setSelected([task.id]),
             }] : []),
             {
               key: 'delete',
               label: t("删除任务"),
               icon: 'trash',
               danger: true,
-              onSelect: () => deleteTasks([task.id]),
+              onSelect: /* 删除当前详情任务。 */ () => deleteTasks([task.id]),
             },
           ]}
         />
@@ -333,8 +338,8 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
           mode="due"
           dueDate={task.dueDate}
           value={task.dueDate}
-          onChange={(v) => setDueDate(task.id, v)}
-          onClose={() => setDueOpen(false)}
+          onChange={/* 将日期选择结果保存为当前任务的截止日期。 */ (v) => setDueDate(task.id, v)}
+          onClose={/* 收起截止日期选择浮层。 */ () => setDueOpen(false)}
         />
       )}
       {reminderOpen && (
@@ -343,22 +348,23 @@ function TaskDetailBody({ task, mobile }: { task: Task; mobile: boolean }) {
           mode="reminder"
           dueDate={task.dueDate}
           value={task.reminderAt}
-          onChange={(v) => setReminder(task.id, v)}
-          onClose={() => setReminderOpen(false)}
+          onChange={/* 将时间选择结果保存为当前任务的提醒时间。 */ (v) => setReminder(task.id, v)}
+          onClose={/* 收起提醒时间选择浮层。 */ () => setReminderOpen(false)}
         />
       )}
       {repeatOpen && (
         <RepeatPopover
           anchor={repeatBtn.current}
           rule={repeat}
-          onChange={(rule) => setRepeat(task.id, rule)}
-          onClose={() => setRepeatOpen(false)}
+          onChange={/* 将选择或清除的重复规则保存到当前任务。 */ (rule) => setRepeat(task.id, rule)}
+          onClose={/* 收起重复规则选择浮层。 */ () => setRepeatOpen(false)}
         />
       )}
     </aside>
   );
 }
 
+/** 提供单个步骤的完成、字段提交和删除操作，并把拖动位置交给详情面板排序。 */
 function StepRow({
   step,
   taskId,
@@ -376,7 +382,7 @@ function StepRow({
   onDrop: () => void;
   onDragEnd: () => void;
 }) {
-  const field = useField(step.title, (v) => updateStep(taskId, step.id, { title: v }));
+  const field = useField(step.title, /* 将当前步骤的标题字段提交值保存到所属任务。 */ (v) => updateStep(taskId, step.id, { title: v }));
   const done = !!step.completedAt;
 
   return (
@@ -388,12 +394,12 @@ function StepRow({
         dropEdge === 'after' && 'drop-after',
       )}
       data-step-id={step.id}
-      onDragOver={(event) => {
+      onDragOver={/* 允许步骤放置，并按指针处于行的上下半区通知插入边缘。 */ (event) => {
         event.preventDefault();
         const rect = event.currentTarget.getBoundingClientRect();
         onDragOver(event.clientY > rect.top + rect.height / 2 ? 'after' : 'before');
       }}
-      onDrop={(event) => {
+      onDrop={/* 阻止浏览器默认放置行为，将步骤重排交给父级。 */ (event) => {
         event.preventDefault();
         onDrop();
       }}
@@ -403,7 +409,7 @@ function StepRow({
         className="step__grip"
         draggable
         title={t("拖动调整顺序")}
-        onDragStart={(event) => {
+        onDragStart={/* 由步骤拖柄设置移动载荷，并通知父级记录源步骤。 */ (event) => {
           event.dataTransfer.effectAllowed = 'move';
           event.dataTransfer.setData('text/plain', step.id);
           onDragStart();
@@ -415,14 +421,14 @@ function StepRow({
         checked={done}
         size={16}
         label={done ? t("标记步骤为未完成") : t("标记步骤为完成")}
-        onChange={() => toggleStep(taskId, step.id)}
+        onChange={/* 切换当前步骤的完成状态。 */ () => toggleStep(taskId, step.id)}
       />
       <input
         className="step__input"
         value={field.value}
-        onChange={(e) => field.onChange(e.target.value)}
+        onChange={/* 更新步骤标题的本地字段值，待字段提交时保存。 */ (e) => field.onChange(e.target.value)}
         onBlur={field.flush}
-        onKeyDown={(e) => {
+        onKeyDown={/* 避开输入法确认；回车提交并失焦，空标题按退格删除当前步骤。 */ (e) => {
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === 'Enter') {
             e.preventDefault();
@@ -437,20 +443,22 @@ function StepRow({
         size={13}
         label={t("删除步骤")}
         className="step__remove"
-        onClick={() => deleteStep(taskId, step.id)}
+        onClick={/* 从所属任务删除当前步骤。 */ () => deleteStep(taskId, step.id)}
       />
     </div>
   );
 }
 
+/** 展示自动聚焦的新增步骤输入，支持回车连续添加和失焦结束。 */
 function AddStepInput({ taskId, onDone }: { taskId: string; onDone: () => void }) {
   const [value, setValue] = useState('');
   const ref = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  useEffect(/* 新增步骤输入挂载后立即获取键盘焦点。 */ () => {
     ref.current?.focus();
   }, []);
 
+  /** 将非空草稿添加为步骤并清空输入，根据参数决定保留输入或退出添加。 */
   function commit(keepOpen: boolean) {
     const text = value.trim();
     if (text) addStep(taskId, text);
@@ -466,9 +474,9 @@ function AddStepInput({ taskId, onDone }: { taskId: string; onDone: () => void }
         className="step__input"
         placeholder={t("下一步要做什么？")}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onBlur={() => commit(false)}
-        onKeyDown={(e) => {
+        onChange={/* 更新待新增步骤的标题草稿。 */ (e) => setValue(e.target.value)}
+        onBlur={/* 失焦时提交非空步骤并结束添加。 */ () => commit(false)}
+        onKeyDown={/* 输入法确认期间不提交；回车连续添加并保留焦点，Escape 直接结束添加。 */ (e) => {
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === 'Enter') {
             e.preventDefault();

@@ -130,8 +130,8 @@ const P: Record<IconName, ReactNode> = {
   check: <path d="M4.8 12.8 9.6 17.6 19.4 6.6" />,
   grip: (
     <>
-      {[9, 12, 15].map((y) =>
-        [9.5, 14.5].map((x) => (
+      {[9, 12, 15].map(/* 按纵坐标生成拖动手柄的三行圆点 */ (y) =>
+        [9.5, 14.5].map(/* 为当前行生成左右两个圆点 */ (x) => (
           <circle key={`${x}-${y}`} cx={x} cy={y} r="1.15" fill="currentColor" stroke="none" />
         )),
       )}
@@ -205,6 +205,7 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   solid?: boolean;
 }
 
+/** 按名称渲染装饰性 SVG 图标，应用尺寸、描边和填充，并透传 SVG 属性。 */
 export function Icon({ name, size = 20, weight = 1.6, solid = false, ...rest }: IconProps) {
   return (
     <svg

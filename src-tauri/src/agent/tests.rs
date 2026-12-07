@@ -2,6 +2,7 @@ use super::*;
 use crate::db;
 use serde_json::json;
 
+/// 创建仅含合成清单和合成同步设置的测试服务，按参数决定是否开放写入。
 fn fixture(write: bool) -> Service {
     let connection = db::test_connection();
     connection
@@ -17,6 +18,7 @@ fn fixture(write: bool) -> Service {
     }
 }
 
+/// 通过 Agent 创建合成任务并返回响应中的任务数据。
 fn create(service: &mut Service, request_id: &str) -> Value {
     service
         .call(
@@ -27,11 +29,13 @@ fn create(service: &mut Service, request_id: &str) -> Value {
         .clone()
 }
 
+/// 用任务当前版本组装带 requestId 的修改参数。
 fn edit_args(task: &Value, request_id: &str) -> Value {
     json!({"requestId":request_id,"taskId":task["id"],"expectedUpdatedAt":task["updatedAt"]})
 }
 
 #[test]
+/// 验证只读工具发现、规则按需读取、敏感设置不出现在响应且默认只读不建账本。
 fn tools_rules_and_read_only_are_discoverable_without_secrets() {
     let mut service = fixture(false);
     assert_eq!(schema::catalog(false).len(), 4);
@@ -67,6 +71,7 @@ fn tools_rules_and_read_only_are_discoverable_without_secrets() {
 }
 
 #[test]
+/// 验证写请求跨服务重建后按相同指纹回放，并拒绝同 requestId 的不同参数。
 fn request_replays_persist_and_conflicting_reuse_is_rejected() {
     let mut service = fixture(true);
     let args = json!({"requestId":"one","title":"  同一请求  ","note":"keep spaces  "});
@@ -106,6 +111,7 @@ fn request_replays_persist_and_conflicting_reuse_is_rejected() {
 }
 
 #[test]
+/// 验证参数严格校验、patch 中省略与 null 的区别，以及过期版本冲突详情。
 fn validation_is_strict_and_patch_distinguishes_missing_from_null() {
     let mut service = fixture(true);
     for extra in [
@@ -149,6 +155,7 @@ fn validation_is_strict_and_patch_distinguishes_missing_from_null() {
 }
 
 #[test]
+/// 验证重复任务完成产生后继、保留步骤而不复制附件，且相同请求只应用一次。
 fn completion_is_atomic_deduplicated_and_clones_steps_not_attachments() {
     let mut service = fixture(true);
     let saved = service.call("arclet_create_task", json!({"requestId":"repeat","title":"例行","dueDate":"2026-01-31","reminderAt":"2026-01-30T09:00","repeatRule":{"kind":"monthly","interval":1}})).unwrap()["data"].clone();
@@ -184,6 +191,7 @@ fn completion_is_atomic_deduplicated_and_clones_steps_not_attachments() {
 }
 
 #[test]
+/// 注入后继任务写入失败，验证完成状态与账本一并回滚且修复后可重试。
 fn a_failed_successor_write_rolls_back_the_whole_operation_and_ledger() {
     let mut service = fixture(true);
     let saved = service.call("arclet_create_task", json!({"requestId":"repeat","title":"daily","dueDate":"2026-11-26","repeatRule":{"kind":"daily","interval":1}})).unwrap()["data"].clone();
@@ -213,6 +221,7 @@ fn a_failed_successor_write_rolls_back_the_whole_operation_and_ledger() {
 }
 
 #[test]
+/// 验证步骤只能由所属任务引用、替换会更新父任务版本，并覆盖步骤搜索和新增后重开任务。
 fn steps_validate_ownership_and_update_parent_clock() {
     let mut service = fixture(true);
     let saved = create(&mut service, "a");
@@ -243,8 +252,10 @@ fn steps_validate_ownership_and_update_parent_clock() {
 }
 
 #[test]
-fn list_delete_restore_preserves_prior_deletions_and_blocks_default() {
+/// 验证清单软删除/恢复只影响本次级联任务、保留原先删除项并交接默认清单。
+fn list_delete_restore_preserves_prior_deletions_and_hands_off_default() {
     let mut service = fixture(true);
+    assert_eq!(service.call("arclet_delete_list", json!({"requestId":"last-list","listId":"inbox","expectedUpdatedAt":"2026-01-01T00:00:00Z"})).unwrap_err().code, "LAST_LIST");
     let list = service
         .call(
             "arclet_create_list",
@@ -278,10 +289,14 @@ fn list_delete_restore_preserves_prior_deletions_and_blocks_default() {
         .call("arclet_get_task", json!({"taskId":b["id"]}))
         .unwrap()["data"]["deletedAt"]
         .is_null());
-    assert_eq!(service.call("arclet_delete_list", json!({"requestId":"default","listId":"inbox","expectedUpdatedAt":"2026-01-01T00:00:00Z"})).unwrap_err().code, "DEFAULT_LIST");
+    let deleted_default = service.call("arclet_delete_list", json!({"requestId":"default","listId":"inbox","expectedUpdatedAt":"2026-01-01T00:00:00Z"})).unwrap();
+    assert!(!deleted_default["data"]["list"]["deletedAt"].is_null());
+    let task_after_delete = create(&mut service, "after-default-deletion");
+    assert_eq!(task_after_delete["listId"], list["id"]);
 }
 
 #[test]
+/// 验证任务视图和状态筛选、分页，以及删除数据只在相应状态中可见。
 fn queries_filter_views_status_and_paginate_without_exposing_deleted_data() {
     let mut service = fixture(true);
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -324,6 +339,7 @@ fn queries_filter_views_status_and_paginate_without_exposing_deleted_data() {
 }
 
 #[test]
+/// 验证 MCP 握手、资源、工具错误和通知处理；通知中的工具调用不执行。
 fn protocol_handles_handshake_errors_resources_and_notifications() {
     let mut service = fixture(true);
     let messages = [
@@ -368,6 +384,7 @@ fn protocol_handles_handshake_errors_resources_and_notifications() {
 }
 
 #[test]
+/// 验证超限 JSON-RPC 行返回错误后，后续请求仍能独立处理。
 fn oversized_protocol_message_does_not_corrupt_the_next_request() {
     let mut service = fixture(false);
     let mut input = vec![b' '; MAX_MESSAGE + 10];
@@ -385,16 +402,19 @@ fn oversized_protocol_message_does_not_corrupt_the_next_request() {
 }
 
 #[test]
+/// 用共享前端重复规则样例核对 Rust 的下一次发生时间。
 fn recurrence_matches_shared_frontend_fixtures() {
     let fixtures: Value =
         serde_json::from_str(include_str!("../../../tests/repeat-cases.json")).unwrap();
     for case in fixtures.as_array().unwrap() {
-        let next = repeat::next_occurrence(&case["rule"], case["from"].as_str().unwrap()).unwrap();
+        let next =
+            crate::repeat::next_occurrence(&case["rule"], case["from"].as_str().unwrap()).unwrap();
         assert_eq!(json!(next), case["next"], "{}", case["name"]);
     }
 }
 
 #[test]
+/// 验证不兼容旧重复规则会显式标为无效、阻止完成且可通过合法修改修复。
 fn malformed_existing_repeat_is_visible_and_never_silently_changes_its_interval() {
     let mut service = fixture(true);
     let saved = create(&mut service, "legacy-repeat");
@@ -421,6 +441,17 @@ fn malformed_existing_repeat_is_visible_and_never_silently_changes_its_interval(
         service.call("arclet_set_completed", done).unwrap_err().code,
         "INVALID_ARGUMENT"
     );
+    assert_eq!(
+        service
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM agent_requests WHERE request_id = 'finish-malformed'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap(),
+        0
+    );
     let current = service
         .call("arclet_get_task", json!({"taskId":saved["id"]}))
         .unwrap()["data"]
@@ -435,6 +466,7 @@ fn malformed_existing_repeat_is_visible_and_never_silently_changes_its_interval(
 }
 
 #[test]
+/// 验证默认规则上下文和工具目录保持预算内，并且仅按请求返回主题或全文。
 fn rules_are_on_demand_and_default_context_stays_within_budget() {
     assert!(rules::INSTRUCTIONS.len() <= 700);
     let catalog = json!({"tools":schema::catalog(true)}).to_string();
@@ -471,6 +503,7 @@ fn rules_are_on_demand_and_default_context_stays_within_budget() {
 }
 
 #[test]
+/// 验证摘要对长标题和内容限量，显式 fields 与搜索仍可访问完整原值。
 fn summary_reads_bound_large_content_but_fields_and_search_keep_full_fidelity() {
     let mut service = fixture(true);
     let title = "长标题🦊".repeat(100);
@@ -555,6 +588,7 @@ fn summary_reads_bound_large_content_but_fields_and_search_keep_full_fidelity() 
     );
 }
 
+/// 通过 JSON-RPC 工具调用并解析文本响应，确认使用单个文本块且不返回结构化副本。
 fn tool_reply(service: &mut Service, name: &str, args: Value) -> (Value, Value) {
     let reply = dispatch(service, &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":name,"arguments":args}}), &mut true).unwrap();
     assert!(reply["result"].get("structuredContent").is_none());
@@ -565,6 +599,7 @@ fn tool_reply(service: &mut Service, name: &str, args: Value) -> (Value, Value) 
 }
 
 #[test]
+/// 验证新写响应和旧账本回放均裁剪长内容，而显式读取仍可取回原文。
 fn wire_writes_and_legacy_replays_do_not_echo_long_content() {
     let mut service = fixture(true);
     let args = json!({"requestId":"long-receipt","title":"synthetic","note":"X".repeat(100000),"repeatRule":{"kind":"daily","interval":1}});
@@ -593,6 +628,7 @@ fn wire_writes_and_legacy_replays_do_not_echo_long_content() {
 }
 
 #[test]
+/// 验证清单与分组分页，以及大量级联删除回执只返回有限 ID 并保留总数。
 fn list_group_pages_and_large_delete_receipts_are_bounded() {
     let mut service = fixture(true);
     let list = service
@@ -649,4 +685,72 @@ fn list_group_pages_and_large_delete_receipts_are_bounded() {
         )
         .unwrap();
     assert_eq!(remaining["data"]["tasks"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+/// 分别注入步骤写入和父任务写入失败，验证步骤、父记录及请求账本回滚后可重试。
+fn steps_failure_rolls_back_parent_steps_and_request_then_allows_retry() {
+    for trigger in [
+        "CREATE TRIGGER reject_steps BEFORE INSERT ON steps WHEN NEW.title = 'replacement' BEGIN SELECT RAISE(ABORT, 'synthetic step failure'); END;",
+        "CREATE TRIGGER reject_steps BEFORE UPDATE ON tasks BEGIN SELECT RAISE(ABORT, 'synthetic parent failure'); END;",
+    ] {
+        let mut service = fixture(true);
+        let saved = create(&mut service, "parent");
+        let mut args = edit_args(&saved, "original-steps");
+        args["steps"] = json!([{"title":"original","completed":true}]);
+        let saved = service.call("arclet_replace_steps", args).unwrap()["data"].clone();
+        let mut args = edit_args(&saved, "complete-parent");
+        args["completed"] = json!(true);
+        let completed = service.call("arclet_set_completed", args).unwrap()["data"]["task"].clone();
+        let mut args = edit_args(&completed, "replace-fails");
+        args["steps"] = json!([{"title":"replacement","completed":false}]);
+        service.connection.execute_batch(trigger).unwrap();
+        assert_eq!(
+            service.call("arclet_replace_steps", args.clone()).unwrap_err().code,
+            "STORAGE_ERROR"
+        );
+        let current = service.call("arclet_get_task", json!({"taskId":saved["id"],"fields":["all"]})).unwrap()["data"].clone();
+        assert_eq!(current["updatedAt"], completed["updatedAt"]);
+        assert_eq!(current["completedAt"], completed["completedAt"]);
+        assert_eq!(current["steps"], saved["steps"]);
+        assert_eq!(
+            service.connection.query_row(
+                "SELECT COUNT(*) FROM agent_requests WHERE request_id = 'replace-fails'",
+                [],
+                |row| row.get::<_, i64>(0),
+            ).unwrap(),
+            0
+        );
+        service.connection.execute_batch("DROP TRIGGER reject_steps").unwrap();
+        let replaced = service.call("arclet_replace_steps", args.clone()).unwrap();
+        assert_eq!(replaced["replayed"], false);
+        assert!(replaced["data"]["completedAt"].is_null());
+        assert_eq!(replaced["data"]["steps"][0]["title"], "replacement");
+        let replay = service.call("arclet_replace_steps", args).unwrap();
+        assert_eq!(replay["replayed"], true);
+        assert_eq!(replay["data"], replaced["data"]);
+    }
+}
+
+#[test]
+/// 验证已完成任务用新 requestId 重复设置完成状态时不改变任务版本或再建后继。
+fn a_new_completion_request_for_an_already_completed_task_preserves_its_version() {
+    let mut service = fixture(true);
+    let saved = service.call("arclet_create_task", json!({"requestId":"daily","title":"daily","dueDate":"2026-12-03","repeatRule":{"kind":"daily","interval":1}})).unwrap()["data"].clone();
+    let mut args = edit_args(&saved, "finish-once");
+    args["completed"] = json!(true);
+    let first = service.call("arclet_set_completed", args).unwrap()["data"].clone();
+    let mut again = edit_args(&first["task"], "finish-new-request");
+    again["completed"] = json!(true);
+    let second = service.call("arclet_set_completed", again).unwrap();
+    assert_eq!(second["replayed"], false);
+    assert_eq!(second["data"]["task"], first["task"]);
+    assert!(second["data"]["successor"].is_null());
+    assert_eq!(
+        service
+            .connection
+            .query_row("SELECT COUNT(*) FROM tasks", [], |row| row.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
 }

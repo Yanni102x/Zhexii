@@ -1,6 +1,7 @@
 use super::*;
 use rusqlite::params;
 
+/// 创建含两个活动清单的内存库，为捕获目标与跨清单排序测试提供数据。
 fn connection() -> Connection {
     let conn = crate::db::test_connection();
     for id in ["inbox", "other"] {
@@ -14,11 +15,13 @@ fn connection() -> Connection {
     conn
 }
 
+/// 返回测试库中全部任务数量，包含已完成或已软删除的记录。
 fn count(conn: &Connection) -> i64 {
     conn.query_row("SELECT COUNT(*) FROM tasks", [], |row| row.get(0))
         .unwrap()
 }
 
+/// 比较任务的完整 JSON 表示，验证幂等回读没有改变任何字段。
 fn assert_same(actual: &Task, expected: &Task) {
     assert_eq!(
         serde_json::to_value(actual).unwrap(),
@@ -26,6 +29,7 @@ fn assert_same(actual: &Task, expected: &Task) {
     );
 }
 
+/// 验证单行捕获去除标题空白、填全默认字段，并持久化 UTC 毫秒时间。
 #[test]
 fn capture_create_single_line_has_complete_defaults_and_utc_milliseconds() {
     let mut conn = connection();
@@ -58,6 +62,7 @@ fn capture_create_single_line_has_complete_defaults_and_utc_milliseconds() {
     assert_same(&captured_task(&conn, "task").unwrap().unwrap(), &task);
 }
 
+/// 验证多行捕获以首行为标题，裁去备注边缘空白并保留内部换行和缩进。
 #[test]
 fn capture_create_multiline_trims_edges_and_preserves_note_lines() {
     let mut conn = connection();
@@ -73,6 +78,7 @@ fn capture_create_multiline_trims_edges_and_preserves_note_lines() {
     assert_eq!(task.note, "第一段\r\n\r\n  第二段");
 }
 
+/// 验证加入我的一天使用本地日历日期，并分配当天首个排序位置。
 #[test]
 fn capture_create_my_day_uses_local_date() {
     let mut conn = connection();
@@ -83,6 +89,7 @@ fn capture_create_my_day_uses_local_date() {
     assert_eq!(task.my_day_order, 1.0);
 }
 
+/// 验证清单排序仅基于目标清单，最大值包含保留的已完成和软删除任务。
 #[test]
 fn capture_create_sort_order_uses_target_list_max_including_retained_tasks() {
     let mut conn = connection();
@@ -101,6 +108,7 @@ fn capture_create_sort_order_uses_target_list_max_including_retained_tasks() {
     assert_eq!(next.sort_order, 9.5);
 }
 
+/// 验证我的一天排序跨清单共享但按日期区分，未加入时不分配当天排序。
 #[test]
 fn capture_create_my_day_order_is_global_and_ignores_other_dates() {
     let mut conn = connection();
@@ -122,6 +130,7 @@ fn capture_create_my_day_order_is_global_and_ignores_other_dates() {
     assert_eq!(unassigned.my_day_order, 0.0);
 }
 
+/// 验证空、缺失或已删除目标清单均拒绝捕获，且不留下任务或未结束事务。
 #[test]
 fn capture_create_invalid_or_deleted_list_never_writes() {
     let mut conn = connection();
@@ -137,6 +146,7 @@ fn capture_create_invalid_or_deleted_list_never_writes() {
     }
 }
 
+/// 验证空任务 ID 或空首行标题会在写入前被拒绝，即使备注非空也不创建任务。
 #[test]
 fn capture_create_empty_id_or_first_line_never_writes() {
     let mut conn = connection();
@@ -154,6 +164,7 @@ fn capture_create_empty_id_or_first_line_never_writes() {
     }
 }
 
+/// 验证相同 ID 和规范化载荷的重复捕获返回原任务，不发生额外写入。
 #[test]
 fn capture_create_same_id_and_normalized_payload_is_idempotent() {
     let mut conn = connection();
@@ -172,6 +183,7 @@ fn capture_create_same_id_and_normalized_payload_is_idempotent() {
     assert_eq!(count(&conn), 2);
 }
 
+/// 验证同 ID 的清单、标题、备注或我的一天标记冲突会报错且保留原记录。
 #[test]
 fn capture_create_conflicting_payload_does_not_overwrite() {
     let mut conn = connection();
@@ -193,6 +205,7 @@ fn capture_create_conflicting_payload_does_not_overwrite() {
     assert!(create_captured_task(&mut conn, "day", "inbox", "day", false).is_err());
 }
 
+/// 验证幂等重试保留已有任务的完成、删除、排序及历史我的一天日期等元数据。
 #[test]
 fn capture_create_retry_preserves_existing_metadata_and_previous_my_day_date() {
     let mut conn = connection();
@@ -212,6 +225,7 @@ fn capture_create_retry_preserves_existing_metadata_and_previous_my_day_date() {
     assert_eq!(conn.total_changes(), writes);
 }
 
+/// 验证捕获已提交，后续事务回滚不影响它，复制到独立内存连接后可回读完整任务。
 #[test]
 fn capture_create_commits_full_task_visible_to_another_memory_connection() {
     let mut conn = connection();
@@ -238,6 +252,7 @@ fn capture_create_commits_full_task_visible_to_another_memory_connection() {
     assert_eq!(count(&observer), 1);
 }
 
+/// 验证捕获保持外键有效，拒绝不存在的目标清单，硬删除清单会级联删除任务。
 #[test]
 fn capture_create_preserves_foreign_keys_and_list_cascade() {
     let mut conn = connection();
@@ -269,6 +284,7 @@ fn capture_create_preserves_foreign_keys_and_list_cascade() {
     assert_eq!(count(&conn), 0);
 }
 
+/// 注入捕获写入失败，验证事务回滚，并在移除故障后从正确排序位置重试成功。
 #[test]
 fn capture_create_write_failure_rolls_back_and_retry_can_succeed() {
     let mut conn = connection();
@@ -286,6 +302,7 @@ fn capture_create_write_failure_rolls_back_and_retry_can_succeed() {
     assert_eq!(task.my_day_order, 1.0);
 }
 
+/// 用写后删除触发器制造回读缺失，验证捕获报错并结束回滚事务。
 #[test]
 fn capture_create_missing_readback_rolls_back() {
     let mut conn = connection();

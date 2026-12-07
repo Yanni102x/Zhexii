@@ -36,7 +36,16 @@ cargo check --locked --all-targets
 
 依赖已经缓存时可添加 `--offline`；首次构建不要强制离线。
 
-前端测试直接使用 Node 测试运行器及 TypeScript 模块加载钩子，通过 fake-indexeddb 验证浏览器事务，不引入额外测试运行框架。Rust 测试主要使用内存 SQLite、临时文件夹和仅监听回环地址的 WebDAV 桩。可用 `PEOPLES_TODO_TEST_TMP` 指定测试文件目录。
+前端测试直接使用 Node 测试运行器及 TypeScript 模块加载钩子，通过 fake-indexeddb 验证浏览器事务，不引入额外测试运行框架。Rust 测试主要使用内存 SQLite、临时文件夹和仅监听回环地址的 WebDAV、SMTP 等协议桩。可用 `PEOPLES_TODO_TEST_TMP` 指定支持该变量的测试文件目录；统一重定向系统临时文件时另设 `TEMP` / `TMP`，其他平台按系统约定设置。
+
+结构与事务回归包括：
+
+- `tests/state-subscriptions.test.mjs`：selector 快照缓存、相等判断和精确订阅。
+- `tests/state-step-actions.test.mjs`、`tests/task-mutations.test.mjs`：新增步骤恢复父任务、保存失败回滚和避免重复任务写入。
+- `tests/repeat-cases.json`、`tests/repeat-invalid.json`：TypeScript 与 Rust 共用的重复日期及坏规则样例。
+- `src-tauri/src/completion_tests.rs`、`agent/tests.rs`：共享完成核心、幂等请求和步骤失败回滚。
+- `src-tauri/src/snapshot_tests.rs`：另一连接在导出过程中提交后，备份仍保持一致读取快照。
+- `notification_binding.rs` 内的 `channel_mutation_*` 测试：等待发送时数据库与其他渠道可继续工作。
 
 这些检查不等于完成 Windows 安装器、全局热键、系统通知、自动启动和真实云端同步的验收。
 
@@ -77,15 +86,23 @@ node scripts/test-live-webdav.mjs --app-config
 | `src/app/` | 主窗口、侧栏、任务、详情和设置 |
 | `src/capture/` | 独立快速捕获窗口 |
 | `src/components/` | 图标、输入、弹层、日期与重复面板 |
-| `src/data/` | 数据模型、状态、视图筛选、重复规则、后端适配 |
+| `src/data/` | actions、视图筛选、重复规则和后端适配 |
+| `src/data/state/` | 状态类型、订阅和 selector 快照 |
+| `src/data/platform/` | 文件选择、下载等平台操作 |
+| `src/mobile/` | 移动页面编排、视图组件和导航 |
 | `src/hooks/` | 字段保存、提醒、捕获事件和日期刷新 |
 | `src/styles/` | 设计令牌和局部样式 |
-| `src-tauri/src/` | SQLite、附件、同步、热键、窗口和系统通知 |
+| `src-tauri/src/` | 原生命令、共享业务、附件、窗口和通知 |
+| `src-tauri/src/repository.rs` | SQLite 映射、写入与差量编辑 |
+| `src-tauri/src/snapshot.rs` | 一致读取快照及备份导入 |
+| `src-tauri/src/sync/` | 同步协议、存储、传输与附件 |
 | `src-tauri/migrations/` | 按版本执行的 SQL 迁移 |
 | `tests/` | 前端数据回归测试 |
 | `scripts/` | 发布前检查和受控导出 |
 
 架构与数据语义见 [架构说明](architecture.md)。
+
+本轮清理范围、包体积基线、许可声明方式和发布前人工复核项见[清理复核记录](cleanup-review.md)。
 
 本地 agent 的接入、工具参数、权限和重试方式见 [接口说明](agent-api.md)；完整业务规则见 [Agent 程序规则](agent-rules.md)。
 
@@ -94,6 +111,9 @@ node scripts/test-live-webdav.mjs --app-config
 ## 开发约定
 
 - 保留现有数据结构和迁移兼容；不要用真实用户任务做测试夹具。
+- Tauri 命令和 Agent 入口复用共享业务与 `repository`；公共持久化能力不放回 `commands.rs`。调用共享任务写入时，由入口持有覆盖完整操作的立即事务。
+- 前端状态类型从 `src/data/state/types.ts` 导入；新订阅优先选择所需字段，派生对象按需要提供相等判断，不在快照读取时无条件创建新结果。
+- 通知渠道变更先获取渠道锁、再获取数据库锁；不得持数据库锁等待渠道发送或执行网络请求。
 - 对日期使用明确语义：截止日/提醒为本地日历时间，创建/更新时间为 UTC 瞬时。
 - 快速捕获必须先确认持久化，再通知主窗口和关闭捕获窗口；同一请求重试必须幂等。
 - 全局快捷键只能在本进程真实注册后报告“已生效”；不能把其他进程占用误认为成功。

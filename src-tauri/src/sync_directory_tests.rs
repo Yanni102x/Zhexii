@@ -5,6 +5,7 @@ use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+/// 建立合成清单和任务的内存数据库。
 fn fixture() -> Connection {
     let c = crate::db::test_connection();
     c.execute_batch(
@@ -16,6 +17,7 @@ fn fixture() -> Connection {
     c
 }
 
+/// 读取基础同步文档并附加指定数量的合成附件元数据。
 fn document(c: &Connection, files: usize) -> SyncDoc {
     let mut doc = read_local(c, "synthetic").unwrap();
     for index in 0..files {
@@ -32,6 +34,7 @@ fn document(c: &Connection, files: usize) -> SyncDoc {
     doc
 }
 
+/// 在测试临时根目录下生成独立同步目录。
 fn temp_root() -> PathBuf {
     std::env::var_os("PEOPLES_TODO_TEST_TMP")
         .map(PathBuf::from)
@@ -55,6 +58,7 @@ struct DavServer {
 }
 
 impl DavServer {
+    /// 启动内存 WebDAV 桩服务，记录请求并模拟目录、附件和条件写行为。
     fn new() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/dav", listener.local_addr().unwrap());
@@ -195,6 +199,7 @@ impl DavServer {
         }
     }
 
+    /// 生成连接到该 WebDAV 桩的合成配置。
     fn config(&self) -> SyncConfig {
         SyncConfig {
             provider: "webdav".into(),
@@ -205,6 +210,7 @@ impl DavServer {
         }
     }
 
+    /// 在旧根路径写入合成文档与附件，用于迁移场景。
     fn seed_legacy(&self, doc: &SyncDoc) {
         let mut state = self.state.lock().unwrap();
         state.files.insert(
@@ -221,6 +227,7 @@ impl DavServer {
 }
 
 impl Drop for DavServer {
+    /// 停止 WebDAV 桩线程并等待退出。
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(worker) = self.worker.take() {
@@ -230,6 +237,7 @@ impl Drop for DavServer {
 }
 
 #[test]
+/// 验证各提供方默认使用专用同步目录，并在基路径已是该目录时不重复嵌套。
 fn all_providers_use_the_dedicated_directory_and_reuse_an_explicit_directory() {
     for provider in ["webdav", "folder", "github", "s3"] {
         let mut cfg = SyncConfig {
@@ -264,6 +272,7 @@ fn all_providers_use_the_dedicated_directory_and_reuse_an_explicit_directory() {
 }
 
 #[test]
+/// 验证绝对路径、父目录和空路径段无法通过远端读取入口。
 fn invalid_paths_cannot_escape_the_sync_directory() {
     for path in [
         "../elsewhere.json",
@@ -284,6 +293,7 @@ fn invalid_paths_cannot_escape_the_sync_directory() {
 }
 
 #[test]
+/// 验证 GitHub、S3 和 WebDAV 路径保持目录边界并正确编码特殊字符。
 fn github_and_s3_keys_and_webdav_urls_are_scoped_and_encoded() {
     let mut cfg = SyncConfig {
         provider: "github".into(),
@@ -305,6 +315,7 @@ fn github_and_s3_keys_and_webdav_urls_are_scoped_and_encoded() {
 }
 
 #[test]
+/// 验证 WebDAV 在文档与附件 PUT 前建好嵌套目录，并识别已存在 collection。
 fn webdav_creates_nested_directories_before_put_and_handles_existing_collections() {
     let server = DavServer::new();
     let mut cfg = server.config();
@@ -333,6 +344,7 @@ fn webdav_creates_nested_directories_before_put_and_handles_existing_collections
 }
 
 #[test]
+/// 验证连接检查只读，不会创建 WebDAV 目录。
 fn webdav_read_only_connection_check_does_not_create_directories() {
     let server = DavServer::new();
     assert!(read_sync_source(&server.config()).unwrap().0.is_none());
@@ -342,6 +354,7 @@ fn webdav_read_only_connection_check_does_not_create_directories() {
 }
 
 #[test]
+/// 验证 WebDAV 基地址显式指向专用目录时仅创建该目录层级。
 fn webdav_can_create_an_explicit_dedicated_base_without_nesting_it_again() {
     let server = DavServer::new();
     let mut cfg = server.config();
@@ -359,6 +372,7 @@ fn webdav_can_create_an_explicit_dedicated_base_without_nesting_it_again() {
 
 #[cfg(windows)]
 #[test]
+/// 验证 Windows 盘符根路径生成的附件路径仍为绝对路径。
 fn folder_drive_root_remains_absolute_for_attachments() {
     let cfg = SyncConfig {
         provider: "folder".into(),
@@ -372,6 +386,7 @@ fn folder_drive_root_remains_absolute_for_attachments() {
 }
 
 #[test]
+/// 验证旧 WebDAV 文档的全部附件在新文档发布前迁移，且旧文档保持不变。
 fn webdav_migrates_all_legacy_attachments_before_publishing_and_leaves_old_data_untouched() {
     let server = DavServer::new();
     let cfg = server.config();
@@ -420,6 +435,7 @@ fn webdav_migrates_all_legacy_attachments_before_publishing_and_leaves_old_data_
 }
 
 #[test]
+/// 验证旧路径和本机都缺少附件时阻止发布新的同步文档。
 fn webdav_missing_legacy_attachment_blocks_new_document_publication() {
     let server = DavServer::new();
     let c = fixture();
@@ -441,6 +457,7 @@ fn webdav_missing_legacy_attachment_blocks_new_document_publication() {
 }
 
 #[test]
+/// 验证 WebDAV 目录权限失败或目标被文件占用时不发布文档。
 fn webdav_directory_permission_failure_or_file_collision_never_publishes() {
     for collision in [false, true] {
         let server = DavServer::new();
@@ -474,6 +491,7 @@ fn webdav_directory_permission_failure_or_file_collision_never_publishes() {
 }
 
 #[test]
+/// 验证文件夹提供方迁移远端独有附件到新专用目录，保留根目录旧文档。
 fn folder_sync_migrates_remote_only_files_without_writing_to_the_root() {
     let c = fixture();
     let doc = document(&c, MAX_FILE_OPS + 1);

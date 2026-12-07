@@ -4,7 +4,9 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { projectRoot } from './public-files.mjs';
 
+/** 断言前端、Tauri、Cargo 和可选发布标签版本一致，并返回应用版本。 */
 export function checkVersion(root = projectRoot) {
+  /** 读取项目内指定 JSON 配置，解析失败直接向上传递。 */
   const json = (file) => JSON.parse(readFileSync(resolve(root, file), 'utf8'));
   const manifest = json('package.json');
   const tauri = json('src-tauri/tauri.conf.json');

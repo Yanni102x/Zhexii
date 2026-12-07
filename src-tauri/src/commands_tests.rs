@@ -1,7 +1,9 @@
 use super::*;
 use crate::db::{compare_timestamps, test_connection};
+use crate::models::Snapshot;
 use crate::sync::{merge, read_local};
 
+/// 创建含默认清单和单条任务的内存库，为命令持久化行为提供固定数据。
 fn fixture() -> Connection {
     let c = test_connection();
     c.execute_batch(
@@ -14,6 +16,7 @@ fn fixture() -> Connection {
     c
 }
 
+/// 构造归属于固定测试任务的未完成步骤。
 fn step() -> Step {
     Step {
         id: "step".into(),
@@ -25,9 +28,28 @@ fn step() -> Step {
     }
 }
 
+/// 为清单删除测试添加候补清单，满足至少保留一个活动清单的约束。
+fn add_deletion_fallback(c: &Connection) {
+    c.execute_batch(
+        "INSERT INTO lists (id, name, is_default, sort_order, created_at, updated_at)
+         VALUES ('list-fallback', 'synthetic fallback', 0, 99,
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');",
+    )
+    .unwrap();
+}
+
+/// 导出备份并去除导出时间，用于比较操作前后业务数据是否完全相同。
+fn snapshot_data(c: &Connection) -> serde_json::Value {
+    let mut value: serde_json::Value = serde_json::from_str(&export_snapshot(c).unwrap()).unwrap();
+    value.as_object_mut().unwrap().remove("exportedAt");
+    value
+}
+
+/// 验证任务删除、恢复及清单连带删除的递增时间戳能在合并时胜过陈旧远端记录。
 #[test]
 fn delete_restore_and_list_delete_win_against_stale_remote() {
     let mut c = fixture();
+    add_deletion_fallback(&c);
     let stale = read_local(&c, "other").unwrap();
     set_task_deleted(&c, "task", true).unwrap();
     let deleted = read_local(&c, "local").unwrap();
@@ -50,9 +72,11 @@ fn delete_restore_and_list_delete_win_against_stale_remote() {
     );
 }
 
+/// 验证恢复清单推进时钟并保留步骤和附件，但不恢复此前单独删除的任务；重复恢复无写入。
 #[test]
 fn list_restore_advances_clock_preserves_children_and_keeps_earlier_deletions() {
     let mut c = fixture();
+    add_deletion_fallback(&c);
     replace_steps(&mut c, "task", &[step()]).unwrap();
     c.execute_batch(
         "INSERT INTO tasks (id, list_id, title, created_at, updated_at, deleted_at)
@@ -91,9 +115,11 @@ fn list_restore_advances_clock_preserves_children_and_keeps_earlier_deletions() 
     );
 }
 
+/// 注入子任务恢复失败，验证清单恢复及其时间戳与任务状态一并回滚。
 #[test]
 fn list_restore_rolls_back_list_when_restoring_a_task_fails() {
     let mut c = fixture();
+    add_deletion_fallback(&c);
     delete_list(&mut c, "list").unwrap();
     let before = read_local(&c, "local").unwrap();
     c.execute_batch(
@@ -108,6 +134,91 @@ fn list_restore_rolls_back_list_when_restoring_a_task_fails() {
     assert_eq!(after.tasks[0].deleted_at, before.tasks[0].deleted_at);
 }
 
+/// 验证删除默认清单时以新时钟提升候补清单，合并与恢复后仍仅有一个活动默认清单。
+#[test]
+fn default_list_deletion_promotes_with_a_newer_clock_and_restore_keeps_one_default() {
+    let mut c = fixture();
+    add_deletion_fallback(&c);
+    c.execute(
+        "UPDATE lists SET updated_at = '2099-01-01T00:00:00Z' WHERE id = 'list-fallback'",
+        [],
+    )
+    .unwrap();
+    let stale = read_local(&c, "stale").unwrap();
+    delete_list(&mut c, "list").unwrap();
+    let deleted = read_local(&c, "local").unwrap();
+    let replacement = deleted
+        .lists
+        .iter()
+        .find(|list| list.id == "list-fallback")
+        .unwrap();
+    assert!(replacement.is_default);
+    assert!(compare_timestamps(&replacement.updated_at, "2099-01-01T00:00:00Z").is_gt());
+    let merged = merge(&stale, &deleted);
+    assert!(merged
+        .lists
+        .iter()
+        .find(|list| list.id == "list")
+        .unwrap()
+        .deleted_at
+        .is_some());
+    assert_eq!(
+        merged
+            .lists
+            .iter()
+            .filter(|list| list.deleted_at.is_none() && list.is_default)
+            .count(),
+        1
+    );
+    restore_list(&mut c, "list").unwrap();
+    let restored = read_local(&c, "local").unwrap();
+    assert_eq!(
+        restored
+            .lists
+            .iter()
+            .filter(|list| list.deleted_at.is_none() && list.is_default)
+            .count(),
+        1
+    );
+    assert!(
+        restored
+            .lists
+            .iter()
+            .find(|list| list.id == "list-fallback")
+            .unwrap()
+            .is_default
+    );
+    assert!(restored.tasks[0].deleted_at.is_none());
+}
+
+/// 验证拒绝删除最后一个清单，且任务、清单及默认标记保持不变。
+#[test]
+fn last_list_deletion_is_refused_without_touching_tasks_or_default() {
+    let mut c = fixture();
+    let before = snapshot_data(&c);
+    assert!(delete_list(&mut c, "list")
+        .unwrap_err()
+        .to_string()
+        .contains("至少保留一个清单"));
+    assert_eq!(snapshot_data(&c), before);
+}
+
+/// 注入任务软删除失败，验证默认清单提升与整批清单删除全部回滚。
+#[test]
+fn failed_default_list_deletion_rolls_back_promotion_and_tasks() {
+    let mut c = fixture();
+    add_deletion_fallback(&c);
+    let before = snapshot_data(&c);
+    c.execute_batch(
+        "CREATE TRIGGER reject_delete BEFORE UPDATE OF deleted_at ON tasks
+         WHEN NEW.deleted_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END;",
+    )
+    .unwrap();
+    assert!(delete_list(&mut c, "list").is_err());
+    assert_eq!(snapshot_data(&c), before);
+}
+
+/// 验证陈旧界面只合并用户修改的任务字段，保留已同步内容并推进时钟，也允许显式清空日期。
 #[test]
 fn stale_local_task_edits_preserve_synced_fields_and_advance_the_clock() {
     let c = fixture();
@@ -133,6 +244,7 @@ fn stale_local_task_edits_preserve_synced_fields_and_advance_the_clock() {
     assert!(read_local(&c, "local").unwrap().tasks[0].due_date.is_none());
 }
 
+/// 验证基于旧版本的本地编辑不能复活已经软删除的任务。
 #[test]
 fn stale_local_task_edit_does_not_resurrect_a_deleted_task() {
     let c = fixture();
@@ -146,6 +258,7 @@ fn stale_local_task_edit_does_not_resurrect_a_deleted_task() {
         .is_some());
 }
 
+/// 验证步骤替换推进父任务时钟并正确参与合并，重复步骤 ID 失败时不改变时钟。
 #[test]
 fn replacing_steps_advances_parent_clock_and_survives_merge() {
     let mut c = fixture();
@@ -166,6 +279,7 @@ fn replacing_steps_advances_parent_clock_and_survives_merge() {
     );
 }
 
+/// 验证备份排除已删除任务及其步骤，并可将剩余活动步骤完整导入另一数据库。
 #[test]
 fn exported_snapshot_with_deleted_task_steps_round_trips() {
     let mut c = fixture();
@@ -185,6 +299,7 @@ fn exported_snapshot_with_deleted_task_steps_round_trips() {
     assert_eq!(read_local(&target, "target").unwrap().steps[0].id, "step");
 }
 
+/// 验证错误格式、未来版本、缺少默认清单或外键损坏的备份导入失败且保留原数据。
 #[test]
 fn invalid_snapshot_is_rejected_without_replacing_existing_data() {
     let mut c = fixture();
@@ -212,6 +327,7 @@ fn invalid_snapshot_is_rejected_without_replacing_existing_data() {
     }
 }
 
+/// 验证附件删除墓碑晚于创建时间并在合并中生效，越界相对路径在修改墓碑前被拒绝。
 #[test]
 fn attachment_delete_is_newer_than_creation_and_blocks_path_escape() {
     let c = fixture();
@@ -244,6 +360,7 @@ fn attachment_delete_is_newer_than_creation_and_blocks_path_escape() {
         .is_none());
 }
 
+/// 验证删除分组会保存墓碑、解除清单归属并推进其时钟，陈旧远端不能将分组复活。
 #[test]
 fn group_delete_records_tombstone_and_advances_ungrouped_list() {
     let mut c = fixture();
@@ -258,6 +375,7 @@ fn group_delete_records_tombstone_and_advances_ungrouped_list() {
     assert!(merge(&stale, &deleted).groups.is_empty());
 }
 
+/// 验证任务普通字段更新保留提醒已触发标记，只有提醒时间变化才重新武装。
 #[test]
 fn reminder_rearms_only_when_reminder_time_changes() {
     let c = fixture();
@@ -283,6 +401,7 @@ fn reminder_rearms_only_when_reminder_time_changes() {
         .is_none());
 }
 
+/// 验证清单编辑保留未修改的远端字段及默认标记，并拒绝重复创建或编辑已删除清单。
 #[test]
 fn list_edits_preserve_unmodified_fields_and_reject_deleted_or_duplicate_lists() {
     let c = fixture();
@@ -324,6 +443,7 @@ fn list_edits_preserve_unmodified_fields_and_reject_deleted_or_duplicate_lists()
         .unwrap());
 }
 
+/// 在立即事务中切换固定测试任务的完成状态，成功时提交，业务失败时由事务析构回滚。
 fn complete_test(
     c: &mut Connection,
     done: bool,
@@ -336,6 +456,7 @@ fn complete_test(
     Ok(result)
 }
 
+/// 注入后继任务或步骤写入失败，验证原任务及后继全部回滚，解除故障后可重试。
 #[test]
 fn completion_failure_rolls_back_original_successor_and_steps_then_retry_succeeds() {
     for table in ["tasks", "steps"] {
@@ -366,6 +487,7 @@ fn completion_failure_rolls_back_original_successor_and_steps_then_retry_succeed
     }
 }
 
+/// 验证完成操作使用最新任务内容，重复完成及撤销后再完成均不重复生成后继。
 #[test]
 fn completion_uses_latest_task_and_deduplicates_retries_and_undo() {
     let mut c = fixture();
@@ -385,6 +507,7 @@ fn completion_uses_latest_task_and_deduplicates_retries_and_undo() {
     );
 }
 
+/// 验证即使重复导入同一备份，每次恢复仍更新同步世代以使此前请求失效。
 #[test]
 fn restoring_a_backup_invalidates_pending_sync_even_when_settings_are_identical() {
     let mut c = fixture();

@@ -18,6 +18,7 @@ const temporary = mkdtempSync(join(scratchRoot, 'icons-'));
 try {
   const desktop = join(temporary, 'desktop');
   const master = join(temporary, 'master');
+  /** 调用 Tauri 图标工具从统一 SVG 生成指定目录的图标，透传额外尺寸参数并在失败时抛错。 */
   const render = (output, extra = []) => execFileSync(
     process.execPath,
     [cli, 'icon', source, '--output', output, ...extra],
@@ -35,7 +36,7 @@ try {
 
   // Keep desktop assets only; Tauri also generates unused mobile subdirectories.
   const files = readdirSync(desktop, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.(?:png|ico|icns)$/.test(entry.name));
+    .filter(/* 只复制桌面所需的 PNG、ICO 和 ICNS 文件，排除移动端目录 */ (entry) => entry.isFile() && /\.(?:png|ico|icns)$/.test(entry.name));
   for (const { name } of files) copyFileSync(join(desktop, name), join(icons, name));
   copyFileSync(join(master, '1024x1024.png'), join(icons, 'source.png'));
   copyFileSync(join(desktop, '32x32.png'), join(projectRoot, 'src/assets/favicon.png'));

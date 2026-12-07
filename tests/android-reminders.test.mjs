@@ -6,10 +6,10 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { configureAndroidReminders } from '../scripts/configure-android-reminders.mjs';
 
-test('Android reminder integration survives regeneration without duplicate permissions or receivers', t => {
+test('Android reminder integration survives regeneration without duplicate permissions or receivers', /* 验证Android 提醒配置重复生成后权限与接收器保持唯一 */ t => {
   const base = resolve(tmpdir());
   const temporary = mkdtempSync(join(base, 'zhexii-android-config-'));
-  t.after(() => { assert.equal(dirname(temporary), base); rmSync(temporary, { recursive: true, force: true }); });
+  t.after(/* 在用例结束后删除本测试创建的临时目录 */ () => { assert.equal(dirname(temporary), base); rmSync(temporary, { recursive: true, force: true }); });
   const project = join(temporary, 'android');
   const manifest = join(project, 'app/src/main/AndroidManifest.xml');
   mkdirSync(dirname(manifest), { recursive: true });
@@ -26,7 +26,7 @@ test('Android reminder integration survives regeneration without duplicate permi
   assert.match(readFileSync(join(project, 'app/zhexii-reminders.pro'), 'utf8'), /ReminderPlugin/);
 });
 
-test('native receiver reads current tasks and excludes completed, deleted, stale or already-fired reminders', () => {
+test('native receiver reads current tasks and excludes completed, deleted, stale or already-fired reminders', /* 验证原生提醒 SQL 只筛选仍有效且到期的任务 */ () => {
   const kotlin = readFileSync(new URL('../config/android/ReminderScheduler.kt', import.meta.url), 'utf8');
   const eligible = kotlin.match(/private const val ELIGIBLE = """([\s\S]*?)"""/)[1];
   const db = new DatabaseSync(':memory:');
@@ -42,7 +42,8 @@ test('native receiver reads current tasks and excludes completed, deleted, stale
     insert.run('hidden-list', 'deleted-list', 'Hidden', '2026-11-30T12:00', null, null, null);
     insert.run('fired', 'live', 'Fired', '2026-11-30T12:00', '2026-11-30', null, null);
     insert.run('stale', 'live', 'Old', '2026-11-30T10:00', null, null, null);
-    const due = () => db.prepare(`SELECT t.id ${eligible} AND t.reminder_at <= ? ORDER BY t.id`).all('2026-11-30T11:30', '2026-11-30T12:00').map(row => row.id);
+    /** 按原生提醒 SQL 查询当前到期且未失效的任务标识 */
+    const due = () => db.prepare(`SELECT t.id ${eligible} AND t.reminder_at <= ? ORDER BY t.id`).all('2026-11-30T11:30', '2026-11-30T12:00').map(/* 把集合项转换为需要核对的标识信息，以核对原生提醒 SQL 只筛选仍有效且到期的任务 */ row => row.id);
     assert.deepEqual(due(), ['due']);
     db.exec("UPDATE tasks SET reminder_at='2026-11-30T14:00' WHERE id='due'");
     assert.deepEqual(due(), []);

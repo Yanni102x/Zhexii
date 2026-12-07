@@ -171,11 +171,6 @@ svg {
   }
 }
 
-/* ---- 文本选中/输入中的拖拽隔离 ---- */
-.no-select {
-  user-select: none;
-}
-
 /* ---- 数字等宽（计数、日期） ---- */
 .tnum {
   font-variant-numeric: tabular-nums;

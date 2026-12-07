@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** 复制原生提醒实现、资源及时间测试，并按缺失项补入权限和广播接收器；清单结构不完整时抛错。 */
 export function configureAndroidReminders(root, android) {
   const source = join(root, 'config/android');
   const java = join(android, 'app/src/main/java/cn/peoples/todo');

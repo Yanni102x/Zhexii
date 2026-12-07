@@ -17,7 +17,7 @@ const FIXED = new Set(['Enter', 'Space', 'Escape', 'ArrowUp', 'ArrowDown', 'Tab'
 /**
  * 点一下进入录制，按下组合键写回。
  * - 纯修饰键不算
- * - 只给字母/数字配修饰键，或直接按功能键（F1~F12）
+ * - 默认接受带修饰键的单字符键，或按键名以 F 开头识别的功能键；allowBare 可放宽为其他单键
  * - 撞上保留组合直接提示，不写回
  */
 export function ShortcutRecorder({
@@ -30,7 +30,7 @@ export function ShortcutRecorder({
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
-  /** 允许单键（如 Delete），默认要求至少一个修饰键 */
+  /** 允许其他单键（如 Delete）；默认要求单字符键带修饰键，功能键除外 */
   allowBare?: boolean;
   className?: string;
 }) {
@@ -47,15 +47,15 @@ export function ShortcutRecorder({
     <button
       type="button"
       className={cn('shortcut', recording && 'is-recording', className)}
-      onClick={() => {
+      onClick={/* 清除冲突提示并切换快捷键录制状态 */ () => {
         setConflict(null);
-        setRecording((v) => !v);
+        setRecording(/* 反转当前录制状态 */ (v) => !v);
       }}
-      onBlur={() => {
+      onBlur={/* 失去焦点时结束录制并清除冲突提示 */ () => {
         setRecording(false);
         setConflict(null);
       }}
-      onKeyDown={(event) => {
+      onKeyDown={/* 录制时拦截按键，支持 Esc 取消；校验组合与保留键后回传有效快捷键 */ (event) => {
         if (!recording) return;
         event.preventDefault();
         event.stopPropagation();

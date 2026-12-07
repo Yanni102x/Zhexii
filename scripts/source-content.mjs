@@ -1,4 +1,6 @@
 import { extname } from 'node:path';
+import { createHash } from 'node:crypto';
+import reviewedLicenseHashes from '../config/public-license-attribution.json' with { type: 'json' };
 
 const checks = [
   ['private key material', /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/],
@@ -16,9 +18,10 @@ const checks = [
 const assignment = /\b(?:password|passwd|api[_-]?key|access[_-]?key|secret[_-]?key|client[_-]?secret|auth[_-]?token|token)\s*["']?\s*[:=]\s*["']([^"'\r\n]{12,})["']/gi;
 const placeholders = new Set(['synthetic-token', 'test-only-token', 'test-password', 'test-access-key', 'test-secret-key', 'example-token', 'example-password', 'your-token', 'your-password', 'your-api-key', 'change-me', 'changeme']);
 
+/** 逐行查找凭据、个人路径及私网地址候选，仅返回问题类别与行号，跳过明确的测试占位值。 */
 export function scanText(text) {
   const findings = [];
-  text.split(/\r?\n/).forEach((line, index) => {
+  text.split(/\r?\n/).forEach(/* 扫描单行中的敏感模式与赋值候选，避免在报告中暴露原值 */ (line, index) => {
     // 只移除明确的 @2x 图标路径，不让同一行其余邮箱被一起忽略。
     const emailLine = line.replace(/icons\/[^"'\s]+@\dx\.png/g, 'icon.png');
     for (const [issue, pattern] of checks) {
@@ -35,6 +38,7 @@ export function scanText(text) {
   return findings;
 }
 
+/** 检查 PNG 签名、块边界及允许的元数据块，报告截断、非批准块和尾随内容。 */
 function inspectPng(bytes) {
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   if (!bytes.subarray(0, 8).equals(signature)) return ['invalid PNG signature'];
@@ -55,6 +59,7 @@ function inspectPng(bytes) {
   return findings;
 }
 
+/** 检查 PNG、ICO 或 ICNS 的容器边界及内嵌图像，识别额外元数据和不支持的编码。 */
 function inspectIcon(bytes, extension) {
   if (extension === '.png') return inspectPng(bytes);
   const findings = [];
@@ -70,7 +75,7 @@ function inspectIcon(bytes, extension) {
       const offset = bytes.readUInt32LE(6 + i * 16 + 12);
       entries.push({ size, offset });
     }
-    for (const { size, offset } of entries.sort((a, b) => a.offset - b.offset)) {
+    for (const { size, offset } of entries.sort(/* 按载荷偏移排列 ICO 图像，以检查间隙、重叠和截断 */ (a, b) => a.offset - b.offset)) {
       if (offset !== end || size === 0 || offset + size > bytes.length) return ['ICO contains gaps, overlap or truncated image data'];
       const payload = bytes.subarray(offset, offset + size);
       if (payload.subarray(1, 4).toString('ascii') === 'PNG') findings.push(...inspectPng(payload));
@@ -95,10 +100,11 @@ function inspectIcon(bytes, extension) {
   return findings;
 }
 
+/** 检查图标或严格解码并扫描文本；仅对路径及规范化正文摘要匹配的许可资料允许公开署名邮箱，仍检查其他敏感内容。 */
 export function scanSourceBytes(file, bytes) {
   const extension = extname(file).toLowerCase();
   if (['.png', '.ico', '.icns'].includes(extension)) {
-    return { text: false, findings: inspectIcon(bytes, extension).map(issue => ({ issue })) };
+    return { text: false, findings: inspectIcon(bytes, extension).map(/* 将图标结构问题包装为统一的问题对象 */ issue => ({ issue })) };
   }
   let content;
   try {
@@ -107,5 +113,10 @@ export function scanSourceBytes(file, bytes) {
     content = new TextDecoder(encoding, { fatal: true }).decode(bytes);
   } catch { return { text: false, findings: [{ issue: 'unrecognized binary or invalid text encoding' }] }; }
   if (content.includes('\0')) return { text: false, findings: [{ issue: 'unrecognized binary or NUL in source text' }] };
-  return { text: true, findings: scanText(content) };
+  const licensePath = file.replaceAll('\\', '/');
+  const expectedHash = Object.hasOwn(reviewedLicenseHashes, licensePath) ? reviewedLicenseHashes[licensePath] : undefined;
+  const licenseMatches = Boolean(expectedHash && createHash('sha256').update(content.replace(/\r\n/g, '\n')).digest('hex') === expectedHash);
+  const findings = scanText(content);
+  if (expectedHash && !licenseMatches) findings.push({ issue: 'license attribution checksum mismatch' });
+  return { text: true, findings: licenseMatches ? findings.filter(/* 只允许已核验许可资料中的公开邮箱署名，保留其余全部问题类别 */ finding => finding.issue !== 'email address') : findings };
 }

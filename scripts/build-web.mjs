@@ -12,7 +12,7 @@ if (!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(base)) throw new Error('ARCLET_WEB_BASE mu
 const output = join(root, 'dist-web');
 const configuredOrigins = JSON.parse(process.env.ARCLET_SYNC_ORIGINS || readFileSync(join(root, 'config/pwa/sync-origins.json'), 'utf8'));
 if (!Array.isArray(configuredOrigins) || configuredOrigins.length > 20) throw new Error('Sync origins must be a JSON array of at most 20 HTTPS origins.');
-const origins = [...new Set(configuredOrigins.map(value => {
+const origins = [...new Set(configuredOrigins.map(/* 校验每个同步地址为无凭据、路径或通配符的 HTTPS 源，并统一格式 */ value => {
   const url = new URL(value);
   if (typeof value !== 'string' || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/' || /[\s*'"<>]/.test(value)) {
     throw new Error('Each sync origin must be an exact HTTPS origin without credentials, paths or wildcards.');
@@ -23,12 +23,14 @@ const csp = `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inl
 execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '--noEmit'], { cwd: root, stdio: 'inherit' });
 execFileSync(process.execPath, [join(dirname(require.resolve('vite/package.json')), 'bin/vite.js'), 'build', '--mode', 'web', '--outDir', output, '--base', base], { cwd: root, stdio: 'inherit' });
 mkdirSync(join(output, 'icons'), { recursive: true });
+// PWA 使用浏览器生产依赖声明，并让后续离线资源清单和摘要包含该文件。
+copyFileSync(join(root, 'config/pwa/THIRD_PARTY_NOTICES.txt'), join(output, 'THIRD_PARTY_NOTICES.txt'));
 for (const size of [180, 192, 512]) copyFileSync(join(root, `config/pwa/icon-${size}.png`), join(output, `icons/icon-${size}.png`));
 const manifest = {
   id: './', name: '褶隙 · Zhexii', short_name: '褶隙', description: '让日常，有一点余地。离线也能记录的待办清单。',
   lang: 'zh-CN', start_url: './', scope: './', display: 'standalone',
   background_color: '#F5F5F7', theme_color: '#243D46',
-  icons: [192, 512].map(size => ({ src: `icons/icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any maskable' })),
+  icons: [192, 512].map(/* 为安装清单生成各尺寸的普通及可遮罩 PNG 图标项 */ size => ({ src: `icons/icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any maskable' })),
 };
 writeFileSync(join(output, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n');
 const htmlPath = join(output, 'index.html');
@@ -40,6 +42,7 @@ const html = readFileSync(htmlPath, 'utf8').replace('<head>', `<head>\n    <meta
   </head>`);
 writeFileSync(htmlPath, html);
 const assets = [];
+/** 递归收集构建目录中的相对文件路径，供离线资产清单和内容摘要使用。 */
 function collect(folder, prefix = '') {
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
     const relative = `${prefix}${entry.name}`;

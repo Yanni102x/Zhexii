@@ -14,11 +14,14 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/002_reminder.sql"),
     include_str!("../migrations/003_attachments.sql"),
     include_str!("../migrations/004_attachment_tombstone.sql"),
+    include_str!("../migrations/005_notification_delivery.sql"),
+    include_str!("../migrations/006_notification_channels.sql"),
 ];
 
 /// 软删除数据保留天数
 const TRASH_RETENTION_DAYS: i64 = 30;
 
+/// 根据数据库所在目录返回附件目录；无父目录时使用当前目录。
 pub fn files_dir(db_path: &Path) -> PathBuf {
     db_path
         .parent()
@@ -26,6 +29,8 @@ pub fn files_dir(db_path: &Path) -> PathBuf {
         .join("files")
 }
 
+/// 打开 SQLite 并配置 WAL、外键与锁等待，依次迁移、初始化和清理过期数据及附件。
+/// 数据库步骤失败时返回错误；磁盘附件清扫按尽力而为执行。
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
@@ -41,6 +46,7 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     Ok(conn)
 }
 
+/// 按版本顺序执行尚未应用的迁移，每次成功后更新 user_version，遇错停止。
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     let mut version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     for (idx, script) in MIGRATIONS.iter().enumerate() {
@@ -210,7 +216,7 @@ fn sweep_files(conn: &Connection, dir: &Path) {
     }
 }
 
-/// 附件元数据只允许 files/ 下的单个文件名，不允许远端路径逃出数据目录。
+/// 附件元数据仅允许作为 files/ 下的单个文件名使用，并拒绝路径分隔符等非法字符。
 pub(crate) fn attachment_file_path(dir: &Path, rel: &str) -> Result<PathBuf, String> {
     if rel.is_empty() || matches!(rel, "." | "..") || rel.contains(['/', '\\', ':', '\0']) {
         return Err("附件文件名不合法".into());
@@ -245,6 +251,7 @@ pub(crate) fn next_timestamp<'a>(previous: impl IntoIterator<Item = &'a str>) ->
     next.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
+/// 创建启用外键且完成迁移的内存测试库，不写入首次引导数据。
 #[cfg(test)]
 pub(crate) fn test_connection() -> Connection {
     let conn = Connection::open_in_memory().unwrap();
@@ -253,14 +260,17 @@ pub(crate) fn test_connection() -> Connection {
     conn
 }
 
+/// 生成随机 UUID v4 字符串，供新记录作为标识使用。
 pub fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+/// 读取当前连接中由迁移维护的数据库版本号。
 pub fn schema_version(conn: &Connection) -> rusqlite::Result<i64> {
     conn.query_row("PRAGMA user_version", [], |r| r.get(0))
 }
 
+/// 返回当前程序内置迁移可达到的数据库版本号。
 #[cfg(desktop)]
 pub(crate) fn current_schema_version() -> i64 {
     MIGRATIONS.len() as i64
@@ -270,10 +280,12 @@ pub(crate) fn current_schema_version() -> i64 {
 mod tests {
     use super::*;
 
+    /// 执行返回单个整数的测试查询，查询失败时使测试失败。
     fn count(conn: &Connection, sql: &str) -> i64 {
         conn.query_row(sql, [], |row| row.get(0)).unwrap()
     }
 
+    /// 断言测试库已启用外键，且现有记录没有外键违规。
     fn assert_foreign_keys_valid(conn: &Connection) {
         assert_eq!(count(conn, "PRAGMA foreign_keys"), 1);
         assert_eq!(
@@ -282,6 +294,67 @@ mod tests {
         );
     }
 
+    /// 验证通知渠道迁移保留旧投递状态，可重复执行，并按渠道区分去重键。
+    #[test]
+    fn notification_channel_migration_preserves_legacy_deliveries_and_is_repeatable() {
+        let conn = Connection::open_in_memory().unwrap();
+        for script in &MIGRATIONS[..5] {
+            conn.execute_batch(script).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 5).unwrap();
+        conn.execute_batch(
+            "INSERT INTO reminder_deliveries
+             (id, task_id, reminder_at, status, attempts, next_attempt_at,
+              created_at, accepted_at, last_error)
+             VALUES (41, 'old-task', '2026-12-01T09:00', 'accepted', 3,
+                     '2026-12-01T09:02:00Z', '2026-12-01T09:00:00Z',
+                     '2026-12-01T09:03:00Z', NULL),
+                    (42, 'retry-task', '2026-12-01T10:00', 'pending', 2,
+                     '2026-12-01T10:02:00Z', '2026-12-01T10:00:00Z',
+                     NULL, 'synthetic failure');",
+        )
+        .unwrap();
+        migrate(&conn).unwrap();
+        migrate(&conn).unwrap();
+        assert_eq!(schema_version(&conn).unwrap(), MIGRATIONS.len() as i64);
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM reminder_deliveries"), 2);
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM reminder_deliveries WHERE id = 41
+                   AND channel = '' AND status = 'accepted' AND attempts = 3
+                   AND next_attempt_at = '2026-12-01T09:02:00Z'
+                   AND created_at = '2026-12-01T09:00:00Z'
+                   AND accepted_at = '2026-12-01T09:03:00Z' AND last_error IS NULL",
+            ),
+            1
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM reminder_deliveries WHERE id = 42
+                   AND channel = '' AND status = 'pending' AND attempts = 2
+                   AND next_attempt_at = '2026-12-01T10:02:00Z'
+                   AND created_at = '2026-12-01T10:00:00Z'
+                   AND accepted_at IS NULL AND last_error = 'synthetic failure'",
+            ),
+            1
+        );
+        conn.execute_batch(
+            "INSERT OR IGNORE INTO reminder_deliveries (task_id, reminder_at, channel)
+             VALUES ('old-task', '2026-12-01T09:00', 'qq'),
+                    ('old-task', '2026-12-01T09:00', 'wechat'),
+                    ('old-task', '2026-12-01T09:00', 'qq');",
+        )
+        .unwrap();
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM reminder_deliveries"), 4);
+        assert_eq!(
+            count(&conn, "SELECT MAX(id) > 42 FROM reminder_deliveries"),
+            1
+        );
+    }
+
+    /// 验证首次初始化创建五条引导任务和三个步骤，且仅前三条加入本地日期的我的一天。
     #[test]
     fn first_run_seeds_five_tasks_steps_and_three_in_local_my_day() {
         let conn = test_connection();
@@ -374,6 +447,7 @@ mod tests {
         assert_foreign_keys_valid(&conn);
     }
 
+    /// 验证重复初始化不覆盖已编辑的引导内容、日期、排序和更新时间。
     #[test]
     fn seeding_twice_preserves_existing_tutorial_content_and_order() {
         let conn = test_connection();
@@ -405,6 +479,7 @@ mod tests {
         assert_foreign_keys_valid(&conn);
     }
 
+    /// 验证软删除或过期清理后的引导任务不会被再次初始化恢复。
     #[test]
     fn deleted_tutorials_are_not_restored_on_seed_or_after_pruning() {
         let conn = test_connection();
@@ -424,6 +499,7 @@ mod tests {
         assert_foreign_keys_valid(&conn);
     }
 
+    /// 验证清空任务、清单或全部业务表后只补默认清单，不重复发送引导。
     #[test]
     fn clearing_tasks_or_lists_does_not_recreate_tutorials() {
         for clear in [
@@ -443,6 +519,7 @@ mod tests {
         }
     }
 
+    /// 验证已有清单的旧库跳过引导，清空后重建清单仍保留用户主题。
     #[test]
     fn existing_empty_list_skips_onboarding_and_keeps_theme_even_after_clear() {
         for deleted_at in [None, Some("2000-01-01T00:00:00Z")] {
@@ -484,6 +561,7 @@ mod tests {
         }
     }
 
+    /// 注入任务、步骤或初始化标记写入失败，验证整批初始化回滚且之后可以重试。
     #[test]
     fn seed_rolls_back_everything_if_tasks_steps_or_marker_fail() {
         for table in ["tasks", "steps", "settings"] {
@@ -515,6 +593,7 @@ mod tests {
         }
     }
 
+    /// 验证首次主题跟随系统，再次初始化保留用户后来选择的主题。
     #[test]
     fn first_run_follows_system_and_reopening_preserves_user_theme() {
         let conn = test_connection();

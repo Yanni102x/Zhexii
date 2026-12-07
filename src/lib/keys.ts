@@ -8,9 +8,9 @@ export const DEFAULT_KEYS: Record<KeyAction, string> = {
 };
 
 export const KEY_LABELS: Array<{ action: KeyAction; label: string; hint: string }> = [
-  { action: 'search', get label() { return t("搜索"); }, get hint() { return t("把光标放进侧栏搜索框（「/」也一直可用）"); } },
-  { action: 'newTask', get label() { return t("新建任务"); }, get hint() { return t("跳到添加框；当前不在清单里会先切到「我的一天」"); } },
-  { action: 'deleteTask', get label() { return t("删除所选"); }, get hint() { return t("删除多选的任务，删完可以撤销"); } },
+  { action: 'search', /** 读取搜索快捷键的当前语言名称。 */ get label() { return t("搜索"); }, /** 读取搜索快捷键的当前语言说明。 */ get hint() { return t("把光标放进侧栏搜索框（「/」也一直可用）"); } },
+  { action: 'newTask', /** 读取新建任务快捷键的当前语言名称。 */ get label() { return t("新建任务"); }, /** 读取新建任务快捷键的当前语言说明。 */ get hint() { return t("跳到添加框；当前不在清单里会先切到「我的一天」"); } },
+  { action: 'deleteTask', /** 读取删除任务快捷键的当前语言名称。 */ get label() { return t("删除所选"); }, /** 读取删除任务快捷键的当前语言说明。 */ get hint() { return t("删除多选的任务，删完可以撤销"); } },
 ];
 
 export const FIXED_KEYS: Array<[string, string]> = [
@@ -44,21 +44,22 @@ export function comboOf(event: ComboSource): string {
   return [...parts, key].join('+');
 }
 
-/** 用户存下来的组合键只保留可识别的形状 */
+/** 按固定顺序保留已识别的修饰键并规范单字符主键；主键本身不做有效性校验。 */
 export function normalizeCombo(raw: string): string {
   const parts = raw
     .split('+')
-    .map((p) => p.trim())
+    .map(/* 移除用户输入的组合键片段首尾空白。 */ (p) => p.trim())
     .filter(Boolean);
   if (!parts.length) return '';
   const key = parts.pop() ?? '';
-  const mods = MODIFIER_ORDER.filter((m) =>
-    parts.some((p) => p.toLowerCase() === m.toLowerCase() || (m === 'Super' && p.toLowerCase() === 'meta')),
+  const mods = MODIFIER_ORDER.filter(/* 按固定修饰键顺序筛选输入中已出现的修饰键。 */ (m) =>
+    parts.some(/* 以不区分大小写的方式匹配修饰键，并将 Meta 视为 Super。 */ (p) => p.toLowerCase() === m.toLowerCase() || (m === 'Super' && p.toLowerCase() === 'meta')),
   );
   const normalizedKey = key.length === 1 ? key.toUpperCase() : key;
   return [...mods, normalizedKey].join('+');
 }
 
+/** 从 JSON 中读取各操作的非空快捷键并归一化，未提供或解析失败时保留默认值。 */
 export function parseKeys(raw: string | undefined): Record<KeyAction, string> {
   if (!raw) return { ...DEFAULT_KEYS };
   try {
@@ -74,6 +75,7 @@ export function parseKeys(raw: string | undefined): Record<KeyAction, string> {
   }
 }
 
+/** 将事件转换为组合键，返回首个不区分大小写匹配的操作，无匹配时返回空。 */
 export function matchAction(event: ComboSource, keys: Record<KeyAction, string>): KeyAction | null {
   const combo = comboOf(event);
   for (const action of Object.keys(keys) as KeyAction[]) {
@@ -82,7 +84,7 @@ export function matchAction(event: ComboSource, keys: Record<KeyAction, string>)
   return null;
 }
 
-/** 光标在输入框里时，只有带修饰键的组合才放行 */
+/** 判断目标是否为输入框、文本域或可编辑元素，供调用方决定快捷键放行规则。 */
 export function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el) return false;

@@ -14,9 +14,10 @@ import {
   type SyncProvider,
 } from '@/data/sync';
 
+/** 编辑原生端同步配置，提供保存、连接测试、立即同步及自动同步设置。 */
 export function SyncSettings() {
   const state = useAppState();
-  const [cfg, setCfg] = useState<SyncConfig>(() => parseSyncConfig(state.settings['sync.config']));
+  const [cfg, setCfg] = useState<SyncConfig>(/* 从已存设置初始化同步配置草稿 */ () => parseSyncConfig(state.settings['sync.config']));
   const [busy, setBusy] = useState<null | 'save' | 'test' | 'sync'>(null);
 
   const lastAt = state.settings['sync.lastAt'];
@@ -29,14 +30,17 @@ export function SyncSettings() {
     return <p className="settings__note">{t("请在安卓版或桌面版中配置同步；浏览器演示版仅保存本地演示数据。")}</p>;
   }
 
+  /** 仅合并配置草稿，不立即持久化。 */
   function update(patch: Partial<SyncConfig>) {
-    setCfg((prev) => ({ ...prev, ...patch }));
+    setCfg(/* 保留未修改字段并应用本次补丁 */ (prev) => ({ ...prev, ...patch }));
   }
 
+  /** 序列化并保存指定配置，默认使用当前草稿。 */
   async function save(config = cfg) {
     await saveSetting('sync.config', JSON.stringify(config));
   }
 
+  /** 保存配置并提示结果，失败时将草稿恢复为本次渲染读取的已存配置。 */
   async function handleSave(config = cfg) {
     setBusy('save');
     try {
@@ -50,12 +54,14 @@ export function SyncSettings() {
     }
   }
 
+  /** 切换草稿同步方式；选择关闭时立即提交关闭配置。 */
   function changeProvider(provider: SyncProvider) {
     const next = { ...cfg, provider };
     setCfg(next);
     if (provider === 'off') void handleSave(next);
   }
 
+  /** 依次保存自动同步开关与间隔，任一步失败时提示错误。 */
   async function saveAuto(nextOn: boolean, nextMin: number) {
     try {
       await saveSetting('sync.auto', nextOn ? 'on' : 'off');
@@ -65,6 +71,7 @@ export function SyncSettings() {
     }
   }
 
+  /** 先持久化当前草稿，再执行连接测试并展示结果或错误。 */
   async function handleTest() {
     setBusy('test');
     try {
@@ -77,6 +84,7 @@ export function SyncSettings() {
     }
   }
 
+  /** 保存草稿后执行同步，刷新本地状态并汇总任务和附件传输结果。 */
   async function handleSync() {
     setBusy('sync');
     try {
@@ -97,7 +105,7 @@ export function SyncSettings() {
     }
   }
 
-  const hint = PROVIDERS.find((p) => p.key === cfg.provider)?.hint;
+  const hint = PROVIDERS.find(/* 读取当前同步方式的说明 */ (p) => p.key === cfg.provider)?.hint;
 
   return (
     <div className="sync">
@@ -107,9 +115,9 @@ export function SyncSettings() {
           value={cfg.provider}
           disabled={busy !== null}
           aria-label={t("同步方式")}
-          onChange={(e) => changeProvider(e.target.value as SyncProvider)}
+          onChange={/* 切换同步方式，关闭时立即保存 */ (e) => changeProvider(e.target.value as SyncProvider)}
         >
-          {PROVIDERS.map((p) => (
+          {PROVIDERS.map(/* 展示同步方式，安卓端禁用文件夹选项 */ (p) => (
             <option key={p.key} value={p.key} disabled={isMobileNative() && p.key === 'folder'}>
               {p.label}
             </option>
@@ -128,7 +136,7 @@ export function SyncSettings() {
             className="input"
             placeholder="D:\Sync"
             value={cfg.folderPath}
-            onChange={(e) => update({ folderPath: e.target.value })}
+            onChange={/* 更新本地同步目录草稿 */ (e) => update({ folderPath: e.target.value })}
           />
         </Field>
       )}
@@ -140,14 +148,14 @@ export function SyncSettings() {
               className="input"
               placeholder="https://dav.jianguoyun.com/dav/"
               value={cfg.url}
-              onChange={(e) => update({ url: e.target.value })}
+              onChange={/* 更新 WebDAV 地址草稿 */ (e) => update({ url: e.target.value })}
             />
           </Field>
           <Field label={t("用户名")}>
             <input
               className="input"
               value={cfg.username}
-              onChange={(e) => update({ username: e.target.value })}
+              onChange={/* 更新 WebDAV 用户名草稿 */ (e) => update({ username: e.target.value })}
             />
           </Field>
           <Field label={t("密码 / 应用密码")}>
@@ -155,7 +163,7 @@ export function SyncSettings() {
               className="input"
               type="password"
               value={cfg.password}
-              onChange={(e) => update({ password: e.target.value })}
+              onChange={/* 更新 WebDAV 密码草稿 */ (e) => update({ password: e.target.value })}
             />
           </Field>
         </>
@@ -168,14 +176,14 @@ export function SyncSettings() {
               className="input"
               placeholder="your-name/todo-data"
               value={cfg.repo}
-              onChange={(e) => update({ repo: e.target.value })}
+              onChange={/* 更新 GitHub 仓库草稿 */ (e) => update({ repo: e.target.value })}
             />
           </Field>
           <Field label={t("分支")}>
             <input
               className="input"
               value={cfg.branch}
-              onChange={(e) => update({ branch: e.target.value })}
+              onChange={/* 更新 GitHub 分支草稿 */ (e) => update({ branch: e.target.value })}
             />
           </Field>
           <Field label="Token" hint={t("fine-grained token，只需要该仓库的 Contents 读写权限")}>
@@ -183,7 +191,7 @@ export function SyncSettings() {
               className="input"
               type="password"
               value={cfg.token}
-              onChange={(e) => update({ token: e.target.value })}
+              onChange={/* 更新 GitHub 访问令牌草稿 */ (e) => update({ token: e.target.value })}
             />
           </Field>
         </>
@@ -196,28 +204,28 @@ export function SyncSettings() {
               className="input"
               placeholder="https://<account>.r2.cloudflarestorage.com"
               value={cfg.url}
-              onChange={(e) => update({ url: e.target.value })}
+              onChange={/* 更新 S3 Endpoint 草稿 */ (e) => update({ url: e.target.value })}
             />
           </Field>
           <Field label="Bucket">
             <input
               className="input"
               value={cfg.bucket}
-              onChange={(e) => update({ bucket: e.target.value })}
+              onChange={/* 更新 S3 存储桶草稿 */ (e) => update({ bucket: e.target.value })}
             />
           </Field>
           <Field label="Region">
             <input
               className="input"
               value={cfg.region}
-              onChange={(e) => update({ region: e.target.value })}
+              onChange={/* 更新 S3 区域草稿 */ (e) => update({ region: e.target.value })}
             />
           </Field>
           <Field label="Access Key">
             <input
               className="input"
               value={cfg.accessKey}
-              onChange={(e) => update({ accessKey: e.target.value })}
+              onChange={/* 更新 S3 访问键草稿 */ (e) => update({ accessKey: e.target.value })}
             />
           </Field>
           <Field label="Secret Key">
@@ -225,7 +233,7 @@ export function SyncSettings() {
               className="input"
               type="password"
               value={cfg.secretKey}
-              onChange={(e) => update({ secretKey: e.target.value })}
+              onChange={/* 更新 S3 密钥草稿 */ (e) => update({ secretKey: e.target.value })}
             />
           </Field>
         </>
@@ -237,22 +245,22 @@ export function SyncSettings() {
             className="input"
             placeholder="peoples-todo-sync.json"
             value={cfg.path}
-            onChange={(e) => update({ path: e.target.value })}
+            onChange={/* 更新远端同步文件相对路径草稿 */ (e) => update({ path: e.target.value })}
           />
         </Field>
       )}
 
       <div className="sync__actions">
-        <Button variant="soft" size="sm" onClick={() => void handleSave()} disabled={busy !== null}>
+        <Button variant="soft" size="sm" onClick={/* 提交当前同步配置草稿 */ () => void handleSave()} disabled={busy !== null}>
           {busy === 'save' ? t("保存中…") : t("保存设置")}
         </Button>
-        <Button variant="soft" size="sm" onClick={() => void handleTest()} disabled={busy !== null || cfg.provider === 'off'}>
+        <Button variant="soft" size="sm" onClick={/* 保存当前配置并测试连接 */ () => void handleTest()} disabled={busy !== null || cfg.provider === 'off'}>
           {busy === 'test' ? t("测试中…") : t("测试连接")}
         </Button>
         <Button
           variant="primary"
           size="sm"
-          onClick={() => void handleSync()}
+          onClick={/* 保存当前配置并立即执行同步 */ () => void handleSync()}
           disabled={busy !== null || cfg.provider === 'off'}
         >
           {busy === 'sync' ? t("同步中…") : t("立即同步")}
@@ -268,16 +276,16 @@ export function SyncSettings() {
           <Switch
             checked={autoOn}
             label={t("自动同步")}
-            onChange={() => void saveAuto(!autoOn, intervalMin)}
+            onChange={/* 保持当前间隔并保存自动同步开关 */ () => void saveAuto(!autoOn, intervalMin)}
           />
           <select
             className="sync__select"
             value={intervalMin}
             disabled={!autoOn}
-            onChange={(e) => void saveAuto(autoOn, Number(e.target.value))}
+            onChange={/* 保持当前开关并保存所选同步间隔 */ (e) => void saveAuto(autoOn, Number(e.target.value))}
             aria-label={t("自动同步间隔")}
           >
-            {[1, 5, 15, 30, 60].map((m) => (
+            {[1, 5, 15, 30, 60].map(/* 展示可选的自动同步分钟间隔 */ (m) => (
               <option key={m} value={m}>{t("每 {0} 分钟", [m])}</option>
             ))}
           </select>
@@ -298,6 +306,7 @@ export function SyncSettings() {
 function formatStampTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
+  /** 将日期时间各部分补齐为两位。 */
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

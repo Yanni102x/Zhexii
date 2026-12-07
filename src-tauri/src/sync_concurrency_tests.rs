@@ -7,6 +7,7 @@ use std::sync::{
     Arc,
 };
 
+/// 建立只含合成清单和任务的内存数据库。
 fn fixture() -> Connection {
     let c = crate::db::test_connection();
     c.execute_batch(
@@ -38,6 +39,7 @@ struct Server {
     worker: Option<std::thread::JoinHandle<()>>,
 }
 impl Server {
+    /// 启动仅监听回环地址的合成远端服务，并用互斥状态记录读取、条件写、冲突与注入钩子。
     fn new(provider: &str, doc: Option<SyncDoc>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
@@ -223,17 +225,20 @@ impl Server {
     }
 }
 impl Drop for Server {
+    /// 停止合成远端线程并等待其退出。
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         self.worker.take().unwrap().join().unwrap();
     }
 }
 
+/// 在测试数据库中更新合成任务备注和版本时间。
 fn local_change(c: &Connection) {
     c.execute("UPDATE tasks SET note = 'local change', updated_at = '2026-01-02T00:00:00Z' WHERE id = 'task'", []).unwrap();
 }
 
 #[test]
+/// 验证云端条件写冲突后重新读取远端版本、重新合并，并保留双方并发改动。
 fn all_cloud_providers_retry_conflicts_against_the_version_that_was_read() {
     for provider in ["github", "webdav", "s3"] {
         for exists in [true, false] {
@@ -281,6 +286,7 @@ fn all_cloud_providers_retry_conflicts_against_the_version_that_was_read() {
 }
 
 #[test]
+/// 验证 WebDAV/S3 缺少强 ETag 时不写远端，并验证持续冲突达到四轮上限后不记成功时间。
 fn unversioned_webdav_and_s3_refuse_writes_and_conflicts_have_a_retry_limit() {
     for provider in ["webdav", "s3"] {
         for etag in [None, Some("W/\"weak\"".to_string())] {
@@ -312,6 +318,7 @@ fn unversioned_webdav_and_s3_refuse_writes_and_conflicts_have_a_retry_limit() {
 }
 
 #[test]
+/// 在网络读写钩子中并发尝试获取数据库，验证网络期间已释放锁且交错本地编辑可在下一轮同步。
 fn network_download_and_upload_release_the_database_and_preserve_interleaved_edits() {
     let c = fixture();
     let server = Server::new("webdav", Some(read_local(&c, "remote").unwrap()));
@@ -363,6 +370,7 @@ fn network_download_and_upload_release_the_database_and_preserve_interleaved_edi
 }
 
 #[test]
+/// 在下载期间改变同步配置或 generation，验证旧同步停止且不应用过期远端数据。
 fn changing_configuration_or_restoring_data_cancels_an_in_flight_download() {
     for restore in [false, true] {
         let c = fixture();
@@ -402,6 +410,7 @@ fn changing_configuration_or_restoring_data_cancels_an_in_flight_download() {
 }
 
 #[test]
+/// 验证文件夹同步以读到的内容摘要作条件版本，过期写入返回冲突并保留较新文件。
 fn folder_writes_compare_the_read_revision_before_replacing_the_document() {
     let dir = std::env::temp_dir().join(format!("todo-cas-{}", new_id()));
     let cfg = SyncConfig {

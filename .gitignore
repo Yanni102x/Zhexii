@@ -48,6 +48,8 @@ id_ed25519
 peoples-todo-sync.json
 *备份*.json
 *.snapshot.json
+notification-binding.dat
+wechat-notification-session.dat
 /backups/
 /user-data/
 /local-data/

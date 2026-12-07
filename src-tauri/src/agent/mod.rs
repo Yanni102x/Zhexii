@@ -1,7 +1,6 @@
 //! Local MCP server. It opens an existing application database without seeding,
 //! migrating, pruning, starting a GUI, syncing, or scheduling reminders.
 mod output;
-mod repeat;
 mod rules;
 mod schema;
 mod service;
@@ -35,6 +34,7 @@ struct AgentError {
 }
 
 impl AgentError {
+    /// 按错误码和消息构造不可重试、无附加详情的 Agent 错误。
     fn new(code: &'static str, message: &str) -> Self {
         Self {
             code,
@@ -43,12 +43,14 @@ impl AgentError {
             details: Value::Null,
         }
     }
+    /// 把参数校验失败统一映射为 INVALID_ARGUMENT。
     fn invalid(message: &str) -> Self {
         Self::new("INVALID_ARGUMENT", message)
     }
 }
 
 impl From<rusqlite::Error> for AgentError {
+    /// 将 SQLite 错误转为稳定的 Agent 错误；忙锁标记为可重试，其余存储错误不泄露底层细节。
     fn from(error: rusqlite::Error) -> Self {
         if let rusqlite::Error::SqliteFailure(code, _) = &error {
             if matches!(
@@ -67,6 +69,7 @@ impl From<rusqlite::Error> for AgentError {
     }
 }
 
+/// 以只读或显式读写标志打开已有数据库，校验外键和 schema 版本；不会创建、迁移或初始化数据库。
 fn open(path: &std::path::Path, allow_write: bool) -> std::result::Result<Connection, String> {
     // No SQLITE_OPEN_CREATE: a typo must never silently create a separate database.
     let flags = if allow_write {
@@ -91,6 +94,7 @@ fn open(path: &std::path::Path, allow_write: bool) -> std::result::Result<Connec
 }
 
 /// Start the stdio server. --database is mandatory outside Windows.
+/// 解析 stdio 服务参数并打开现有数据库；写能力仅由 --allow-write 显式开启，其他运行参数保持本地无界面模式。
 pub fn run(args: impl Iterator<Item = String>) -> std::result::Result<(), String> {
     let mut args = args;
     let mut database = None;
@@ -129,10 +133,12 @@ pub fn run(args: impl Iterator<Item = String>) -> std::result::Result<(), String
     serve(&mut service, io::stdin().lock(), io::stdout().lock()).map_err(|error| error.to_string())
 }
 
+/// 构造带 JSON-RPC 错误对象的响应。
 fn rpc_error(id: Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
 
+/// 校验 JSON-RPC 请求与初始化状态，分派工具和规则资源；通知消息不执行工具，工具结果在写入响应前裁剪。
 fn dispatch(service: &mut Service, request: &Value, initialized: &mut bool) -> Option<Value> {
     let id = request.get("id").cloned();
     let method = request["method"].as_str();
@@ -210,6 +216,7 @@ fn dispatch(service: &mut Service, request: &Value, initialized: &mut bool) -> O
     Some(json!({"jsonrpc":"2.0","id":id,"result":result}))
 }
 
+/// 逐行读取有 1 MiB 上限的 JSON-RPC 消息并写回响应；超限行会被丢弃，不影响后续请求。
 fn serve(service: &mut Service, mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut initialized = false;
     loop {
@@ -257,7 +264,9 @@ fn serve(service: &mut Service, mut input: impl BufRead, mut output: impl Write)
 
 /// PRAGMA data_version only changes for commits on *other* connections.
 /// Keep the UI fresh without watching paths, reading private settings or polling full snapshots.
+/// 后台比较 SQLite data_version 并在外部连接提交后通知 UI；持锁范围仅包围一次 PRAGMA 查询。
 pub(crate) fn watch_external_changes(app: tauri::AppHandle) {
+    // 后台轮询复用数据库互斥锁，但只在读取 data_version 的查询期间持锁。
     let read_version = |app: &tauri::AppHandle| {
         let db = app.state::<crate::Db>();
         let conn = db.0.lock().unwrap_or_else(|error| error.into_inner());
@@ -265,6 +274,7 @@ pub(crate) fn watch_external_changes(app: tauri::AppHandle) {
             .ok()
     };
     let mut previous = read_version(&app);
+    // 此工作线程只轮询数据库版本；取得数据库锁后立即完成单次查询。
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(2));
         if let Some(version) = read_version(&app) {

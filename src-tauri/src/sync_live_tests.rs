@@ -1,8 +1,9 @@
 //! Explicitly invoked integration test. The launcher creates a disposable branch,
 //! supplies credentials in the child environment, and deletes that branch afterward.
 use super::*;
-use crate::commands::{delete_list, put_task_edit, restore_list, set_task_deleted};
+use crate::repository::{delete_list, put_task_edit, restore_list, set_task_deleted};
 
+/// 建立包含合成清单、任务和步骤的内存数据库。
 fn fixture() -> Connection {
     let conn = crate::db::test_connection();
     conn.execute_batch(
@@ -20,6 +21,7 @@ fn fixture() -> Connection {
     conn
 }
 
+/// 从同步文档读取指定合成任务。
 fn task(conn: &Connection) -> Task {
     read_local(conn, "test")
         .unwrap()
@@ -29,12 +31,15 @@ fn task(conn: &Connection) -> Task {
         .unwrap()
 }
 
+/// 调用同步协调器并返回同步报告。
 fn sync(conn: &Connection, cfg: &SyncConfig, files: &Path) -> Result<SyncReport, String> {
     run_sync(conn, cfg, files)
 }
 
 #[test]
 #[ignore = "real GitHub; run scripts/test-live-github.mjs explicitly"]
+/// 显式集成测试：在隔离 GitHub 分支验证双向元数据同步、冲突合并、墓碑和旧路径迁移；使用启动器提供的配置。
+/// 当前单清单夹具会在删除最后清单时报错，后续清单恢复与迁移断言无法执行。
 fn github_live_round_trip() -> Result<(), String> {
     let raw = std::env::var("PEOPLES_TODO_LIVE_GITHUB_CONFIG")
         .map_err(|_| "Use the live GitHub launcher to supply an isolated test configuration")?;
@@ -176,6 +181,7 @@ fn github_live_round_trip() -> Result<(), String> {
 
 #[test]
 #[ignore = "real WebDAV; run scripts/test-live-webdav.mjs explicitly"]
+/// 显式集成测试：在隔离 WebDAV 路径验证双向文档与附件同步；使用启动器提供的配置。
 fn webdav_live_round_trip() -> Result<(), String> {
     let raw = std::env::var("PEOPLES_TODO_LIVE_WEBDAV_CONFIG")
         .map_err(|_| "Use the live WebDAV launcher to supply an isolated test configuration")?;

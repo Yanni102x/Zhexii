@@ -2,11 +2,12 @@ import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { cn } from '@/lib/cn';
-import { dismissToast, useAppState } from '@/data/store';
+import { dismissToast, useAppSelector } from '@/data/store';
 
+/** 渲染当前提示及可选操作，并提供执行后关闭和手动关闭入口。 */
 export function ToastHost() {
-  const state = useAppState();
-  const toast = state.toast;
+  const toast = useAppSelector(/* 仅订阅当前提示，随提示内容更新界面。 */ state => state.toast);
+  useAppSelector(/* 语言变化时刷新关闭按钮的翻译。 */ state => state.settings.language);
   if (!toast) return null;
 
   return (
@@ -17,7 +18,7 @@ export function ToastHost() {
           variant="ghost"
           size="sm"
           className="toast__action"
-          onClick={() => {
+          onClick={/* 执行提示携带的操作，然后收起当前提示。 */ () => {
             toast.action?.run();
             dismissToast();
           }}
@@ -25,7 +26,7 @@ export function ToastHost() {
           {toast.action.label}
         </Button>
       )}
-      <button type="button" className="toast__close" aria-label={t("关闭")} onClick={() => dismissToast()}>
+      <button type="button" className="toast__close" aria-label={t("关闭")} onClick={/* 手动关闭当前提示。 */ () => dismissToast()}>
         <Icon name="close" size={13} />
       </button>
     </div>

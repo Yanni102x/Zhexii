@@ -1,50 +1,56 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
-import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { projectRoot } from './public-files.mjs';
 import { checkVersion } from './check-version.mjs';
+import { collectReleaseArtifacts, readBoundedReleaseInput } from './release-artifacts.mjs';
+import { MAX_UPDATE_METADATA, parseUpdateTrustText } from './update-signature.mjs';
 
-if (process.platform !== 'win32') throw new Error('The current release collector supports Windows x64 only.');
-const version = checkVersion();
-const { productName, mainBinaryName } = JSON.parse(readFileSync(resolve(projectRoot, 'src-tauri/tauri.conf.json'), 'utf8'));
-if (process.env.CARGO_TARGET_DIR && !isAbsolute(process.env.CARGO_TARGET_DIR)) throw new Error('Use an absolute CARGO_TARGET_DIR for release collection.');
-const target = resolve(projectRoot, process.env.CARGO_TARGET_DIR || 'src-tauri/target');
-const args = process.argv.slice(2);
-if (args.length && (args.length !== 2 || args[0] !== '--output' || !args[1])) throw new Error('Usage: pnpm release:prepare [--output <new-directory>]');
-const output = args.length ? resolve(projectRoot, args[1]) : resolve(projectRoot, 'release', `v${version}`);
-if (existsSync(output)) throw new Error('Release output already exists; choose a new --output directory. Nothing was overwritten.');
-const sources = [
-  [resolve(target, `release/${mainBinaryName}.exe`), `${productName}-${version}-windows-x64.exe`],
-  [resolve(target, `release/bundle/nsis/${productName}_${version}_x64-setup.exe`), `${productName}-${version}-windows-x64-setup.exe`],
-];
-for (const [source] of sources) if (!existsSync(source) || !statSync(source).isFile()) throw new Error('Expected build artifact missing; run pnpm app:build first.');
-const executable = readFileSync(sources[0][0]);
-const offset = executable.readUInt32LE(0x3c);
-if (executable.subarray(offset, offset + 4).toString('hex') !== '50450000' || executable.readUInt16LE(offset + 4) !== 0x8664) throw new Error('Expected an x64 Windows executable.');
-for (const [source] of sources) {
-  const actual = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-Item -LiteralPath $env:PEOPLES_TODO_RELEASE_FILE).VersionInfo | Select-Object ProductVersion,ProductName | ConvertTo-Json -Compress'], {
-    encoding: 'utf8', env: { ...process.env, PEOPLES_TODO_RELEASE_FILE: source },
-  }).trim());
-  if (actual.ProductVersion !== version || actual.ProductName !== productName) throw new Error('Artifact product name or version does not match source; rebuild before collecting.');
+/** 仅接受明确成对的侧车路径或显式未签名审阅模式，拒绝重复、未知和隐式回退参数。 */
+export function parseReleaseArguments(args) {
+  const options = { unsignedReview: false };
+  const usage = 'Usage: pnpm release:prepare [--output <new-directory>] (--metadata <file> --signature <file> | --unsigned-review)';
+  for (let index = 0; index < args.length; index++) {
+    const flag = args[index];
+    if (flag === '--unsigned-review' && !options.unsignedReview) options.unsignedReview = true;
+    else if (['--output', '--metadata', '--signature'].includes(flag)) {
+      const key = flag.slice(2);
+      const value = args[++index];
+      if (options[key] !== undefined || typeof value !== 'string' || !value || value.startsWith('--')) throw new Error(usage);
+      options[key] = value;
+    } else throw new Error(usage);
+  }
+  const paired = options.metadata !== undefined && options.signature !== undefined;
+  if (options.unsignedReview ? options.metadata !== undefined || options.signature !== undefined : !paired) throw new Error(usage);
+  return options;
 }
-mkdirSync(output, { recursive: true });
-const hashes = [];
-for (const [source, name] of sources) {
-  const destination = resolve(output, name);
-  copyFileSync(source, destination);
-  hashes.push(`${createHash('sha256').update(readFileSync(destination)).digest('hex')}  ${name}`);
+
+/** 入口只读固定公共信任配置和用户显式侧车文件，绝不搜索或读取签名私钥。 */
+function prepareRelease() {
+  const args = parseReleaseArguments(process.argv.slice(2));
+  if (process.platform !== 'win32') throw new Error('The current release collector supports Windows x64 only.');
+  const version = checkVersion();
+  const { productName, mainBinaryName } = JSON.parse(readFileSync(resolve(projectRoot, 'src-tauri/tauri.conf.json'), 'utf8'));
+  if (process.env.CARGO_TARGET_DIR && !isAbsolute(process.env.CARGO_TARGET_DIR)) throw new Error('Use an absolute CARGO_TARGET_DIR for release collection.');
+  const target = resolve(projectRoot, process.env.CARGO_TARGET_DIR || 'src-tauri/target');
+  const output = args.output ? resolve(projectRoot, args.output) : resolve(projectRoot, 'release', `v${version}`);
+  const trustedPublicKeys = args.unsignedReview ? [] : parseUpdateTrustText(readBoundedReleaseInput(resolve(projectRoot, 'config/update-trust.json'), 16 * 1024));
+  const signedUpdate = args.unsignedReview ? undefined : {
+    metadata: readBoundedReleaseInput(resolve(projectRoot, args.metadata), MAX_UPDATE_METADATA),
+    signature: readBoundedReleaseInput(resolve(projectRoot, args.signature), 64),
+  };
+  const result = collectReleaseArtifacts({
+    root: projectRoot, target, output, version, productName, mainBinaryName,
+    trustedPublicKeys, signedUpdate, unsignedReview: args.unsignedReview,
+    /** 仅在真实收集时读取 GUI 与安装包的 Windows 产品元数据，导入纯模块不执行命令。 */
+    readVersionInfo(source) {
+      return JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-Item -LiteralPath $env:PEOPLES_TODO_RELEASE_FILE).VersionInfo | Select-Object ProductVersion,ProductName | ConvertTo-Json -Compress'], {
+        encoding: 'utf8', env: { ...process.env, PEOPLES_TODO_RELEASE_FILE: source },
+      }).trim());
+    },
+  });
+  console.log(`Collected and verified ${result.files.length} exact files plus SHA256SUMS.txt in ${relative(projectRoot, output)}; signed=${result.signed}, releaseEligible=${result.releaseEligible}`);
 }
-const license = readFileSync(resolve(projectRoot, 'LICENSE'));
-writeFileSync(resolve(output, 'LICENSE'), license);
-hashes.push(`${createHash('sha256').update(license).digest('hex')}  LICENSE`);
-writeFileSync(resolve(output, 'SHA256SUMS.txt'), `${hashes.join('\n')}\n`);
-writeFileSync(resolve(output, 'README.txt'), [
-  `${productName} ${version} - Windows x64`,
-  'The standalone EXE requires WebView2 Runtime and stores data in the current user application data directory.',
-  'No user database, backup, sync configuration or signing credentials are included.',
-  'These binaries are not code-signed unless the distributor separately signs and verifies them.',
-  'Source code is licensed under MIT. Preserve copyright and license notices when redistributing.',
-  '',
-].join('\n'));
-console.log(`Collected ${sources.length} exact artifacts, LICENSE and SHA256SUMS.txt in ${relative(projectRoot, output)}`);
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) prepareRelease();

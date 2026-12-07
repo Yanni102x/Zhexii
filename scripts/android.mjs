@@ -16,12 +16,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const android = join(root, "src-tauri", "gen", "android");
 const localTools = join(root, ".local", "android");
 const env = { ...process.env };
+/** 选择指定目录下按数字自然排序的最后一个子目录；目录不存在时返回空值。 */
 function lastDirectory(path) {
   if (!existsSync(path)) return undefined;
   const names = readdirSync(path, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    .filter(/* 只保留可作为工具版本目录的子目录 */ (entry) => entry.isDirectory())
+    .map(/* 提取子目录名供版本排序 */ (entry) => entry.name)
+    .sort(/* 按数字自然顺序排列工具版本目录 */ (a, b) => a.localeCompare(b, undefined, { numeric: true }));
   return names.length ? join(path, names.at(-1)) : undefined;
 }
 env.ANDROID_HOME ||=
@@ -30,7 +31,7 @@ env.ANDROID_HOME ||=
 env.JAVA_HOME ||= lastDirectory(join(localTools, "jdk"));
 env.NDK_HOME ||=
   env.ANDROID_HOME && lastDirectory(join(env.ANDROID_HOME, "ndk"));
-const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
+const pathKey = Object.keys(env).find(/* 兼容不同大小写的进程 PATH 环境变量名 */ (key) => key.toLowerCase() === "path") ?? "PATH";
 if (env.JAVA_HOME)
   env[pathKey] = `${join(env.JAVA_HOME, "bin")}${process.platform === "win32" ? ";" : ":"}${env[pathKey] ?? ""}`;
 // Process-only fallback for SDK downloads on this workspace; no global environment changes.
@@ -46,6 +47,7 @@ if (!env.ANDROID_HOME || !env.JAVA_HOME || !env.NDK_HOME) {
   );
   process.exit(1);
 }
+/** 使用当前进程的工具环境运行 Tauri Android 命令，启动失败抛错，非零退出码向上传递。 */
 function run(args) {
   const result = spawnSync(
     process.execPath,
@@ -59,6 +61,7 @@ function run(args) {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
+/** 按图标摘要更新 Android 资源，关闭备份并复制活动、应用名称和原生提醒配置。 */
 function configure() {
   const iconSource = join(root, 'src-tauri', 'icons', 'source.png');
   const iconOutput = join(android, 'app-icons');

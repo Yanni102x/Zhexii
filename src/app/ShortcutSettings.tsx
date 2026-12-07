@@ -8,13 +8,14 @@ export function ShortcutSettings() {
   const state = useAppState();
   const keys = parseKeys(state.settings['keys']);
 
+  /** 合并指定动作的新快捷键并写入应用内快捷键设置。 */
   function update(action: KeyAction, combo: string) {
     void setSetting('keys', JSON.stringify({ ...keys, [action]: combo }));
   }
 
   return (
     <div className="keyset">
-      {KEY_LABELS.map((item) => (
+      {KEY_LABELS.map(/* 展示可修改的快捷键及录制入口 */ (item) => (
         <div className="setting-row" key={item.action}>
           <div>
             <div className="setting-row__label">{item.label}</div>
@@ -22,7 +23,7 @@ export function ShortcutSettings() {
           </div>
           <ShortcutRecorder
             value={keys[item.action]}
-            onChange={(combo) => update(item.action, combo)}
+            onChange={/* 保存此动作录制得到的快捷键 */ (combo) => update(item.action, combo)}
             allowBare={item.action === 'deleteTask'}
           />
         </div>
@@ -30,7 +31,7 @@ export function ShortcutSettings() {
 
       <div className="keyset__fixed-title">{t("固定快捷键")}</div>
       <ul className="keys">
-        {FIXED_KEYS.map(([key, label]) => (
+        {FIXED_KEYS.map(/* 展示不可修改的固定快捷键及用途 */ ([key, label]) => (
           <li key={key} className="keys__row">
             <kbd className="kbd">{t(key)}</kbd>
             <span>{t(label)}</span>

@@ -35,6 +35,7 @@ pub struct List {
     pub deleted_at: Option<String>,
 }
 
+/// 反序列化缺少颜色字段的清单时，返回默认的 slate 颜色标识。
 fn default_color() -> String {
     "slate".to_string()
 }

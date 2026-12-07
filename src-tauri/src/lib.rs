@@ -1,5 +1,7 @@
 #[cfg(desktop)]
 pub mod agent;
+#[cfg(target_os = "android")]
+mod android_reminders;
 #[cfg(desktop)]
 mod capture;
 #[cfg(desktop)]
@@ -8,12 +10,19 @@ mod commands;
 mod completion;
 mod db;
 mod models;
+#[cfg(windows)]
+mod notification_binding;
+#[cfg(windows)]
+mod notifications;
 #[cfg(not(target_os = "android"))]
 mod reminders;
-#[cfg(target_os = "android")]
-mod android_reminders;
 mod repeat;
+mod repository;
+mod snapshot;
 mod sync;
+#[cfg(windows)]
+mod tray;
+mod updater;
 
 use std::sync::Mutex;
 use tauri::Manager;
@@ -22,6 +31,8 @@ use tauri::{PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 pub struct Db(pub Mutex<rusqlite::Connection>);
 
+/// 初始化数据库、共享状态、平台插件与后台任务，注册前端命令并运行 Tauri 事件循环。
+/// 桌面端同时设置单实例激活、捕获窗口和快捷键；必要初始化或事件循环运行失败时终止启动。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -59,6 +70,7 @@ pub fn run() {
         ))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
+                // 仅在全局快捷键按下时唤起捕获窗口。
                 .with_handler(|app, _shortcut, event| {
                     if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
                         capture::show(app);
@@ -69,6 +81,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        // 初始化期间创建数据目录和连接，再注册窗口、后台服务所需的共享状态。
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -79,8 +92,11 @@ pub fn run() {
             let connection = db::open(&path)?;
             app.manage(Db(Mutex::new(connection)));
             app.manage(sync::SyncLock::default());
+            app.manage(updater::UpdaterState::default());
             app.manage(db::DbPath(path));
             app.manage(db::FilesDir(files));
+            #[cfg(windows)]
+            tray::install(app.handle())?;
             #[cfg(target_os = "android")]
             {
                 let state = app.state::<Db>();
@@ -172,7 +188,11 @@ pub fn run() {
             // Android delegates delivery to its OS receiver; other platforms keep polling.
             #[cfg(not(target_os = "android"))]
             reminders::spawn(app.handle().clone());
-            // 后台同步：5 分钟一轮（未配置时自动跳过）
+            #[cfg(windows)]
+            notification_binding::spawn_connection_worker(app.handle().clone());
+            #[cfg(windows)]
+            notifications::spawn_delivery_worker(app.handle().clone());
+            // 后台同步：默认 5 分钟一轮，按设置动态调整（未配置时自动跳过）
             sync::spawn(app.handle().clone());
             #[cfg(desktop)]
             agent::watch_external_changes(app.handle().clone());
@@ -185,15 +205,19 @@ pub fn run() {
             }
             Ok(())
         })
+        // 桌面主窗口请求关闭时，Windows 隐藏到托盘，其他桌面平台直接退出。
         .on_window_event(|_window, _event| {
             #[cfg(desktop)]
             {
                 let (window, event) = (_window, _event);
-                // 隐藏的快速捕获窗不应让关闭主窗口后的应用继续占锁、占快捷键。
+                // 非 Windows 桌面端关闭主窗口即退出，避免隐藏捕获窗继续占锁、占快捷键。
                 if window.label() == "main" {
                     match event {
                         tauri::WindowEvent::CloseRequested { api, .. } => {
                             api.prevent_close();
+                            #[cfg(windows)]
+                            let _ = window.hide();
+                            #[cfg(not(windows))]
                             window.app_handle().exit(0);
                         }
                         tauri::WindowEvent::Destroyed => window.app_handle().exit(0),
@@ -220,18 +244,39 @@ pub fn run() {
             commands::attachment_open,
             commands::attachment_reveal,
             commands::settings_put,
+            #[cfg(windows)]
+            notification_binding::notifications_get,
+            #[cfg(windows)]
+            notification_binding::notifications_set_enabled,
+            #[cfg(windows)]
+            notification_binding::notifications_binding_start,
+            #[cfg(windows)]
+            notification_binding::notifications_binding_poll,
+            #[cfg(windows)]
+            notification_binding::notifications_binding_cancel,
+            #[cfg(windows)]
+            notification_binding::notifications_binding_verify,
+            #[cfg(windows)]
+            notification_binding::notifications_channel_save,
+            #[cfg(windows)]
+            notification_binding::notifications_clear,
+            #[cfg(windows)]
+            notification_binding::notifications_test,
+            #[cfg(windows)]
+            notification_binding::notifications_check,
             sync::sync_now_db,
             sync::sync_test_db,
+            updater::update_check,
+            updater::update_download,
+            updater::update_cancel_download,
+            updater::update_install,
             commands::snapshot_export,
             commands::snapshot_import,
             commands::open_data_dir,
-            commands::new_uuid,
             #[cfg(target_os = "android")]
             android_reminders::android_reminder_status,
             #[cfg(target_os = "android")]
             android_reminders::android_reminder_request_exact,
-            #[cfg(desktop)]
-            capture::capture_open,
             #[cfg(desktop)]
             capture::capture_hide,
             #[cfg(desktop)]

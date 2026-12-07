@@ -1,6 +1,7 @@
 /** 完成任务的轻提示音：两个正弦音，不依赖音频资源文件。 */
 let ctx: AudioContext | null = null;
 
+/** 复用音频上下文播放两个错开的正弦提示音；能力缺失或同步异常时静默返回。 */
 export function playCompleteChime() {
   try {
     const AudioCtor = window.AudioContext;
@@ -10,7 +11,7 @@ export function playCompleteChime() {
 
     const now = ctx.currentTime;
     const notes = [880, 1318.5];
-    notes.forEach((freq, index) => {
+    notes.forEach(/* 为每个频率创建振荡器与增益包络，错开起音并在短时衰减后停止。 */ (freq, index) => {
       if (!ctx) return;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();

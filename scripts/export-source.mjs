@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { auditPublicSource } from './check-public-source.mjs';
 import { collectPublicFiles, projectRoot } from './public-files.mjs';
 
+/** 将审计通过的公开源码复制到项目外的新目录，复查后写入哈希清单；拒绝覆盖或包含原项目的输出。 */
 export function exportSource(destination, root = projectRoot) {
   const output = resolve(destination);
   if (existsSync(output)) throw new Error('Output already exists; choose a new empty destination. Nothing was overwritten.');
@@ -12,6 +13,7 @@ export function exportSource(destination, root = projectRoot) {
   if (!existsSync(parent)) throw new Error('Create the parent destination directory first.');
   const actualOutput = resolve(realpathSync(parent), basename(output));
   const realRoot = realpathSync(root);
+  /** 判断相对路径是否越出基准目录，兼容跨盘产生的绝对路径。 */
   const isOutside = (value) => isAbsolute(value) || value === '..' || value.startsWith(`..${sep}`);
   const rel = relative(realRoot, actualOutput);
   if (!rel || !isOutside(rel)) throw new Error('Export must be outside the working project.');

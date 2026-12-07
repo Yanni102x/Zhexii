@@ -3,27 +3,33 @@ use super::{AgentError, Result};
 use chrono::{Datelike, NaiveDate, NaiveDateTime};
 use serde_json::{json, Value};
 
+/// 生成带非空约束和最大长度的字符串 schema。
 fn string(max: usize) -> Value {
     json!({"type":"string", "minLength":1, "maxLength":max})
 }
 
+/// 生成禁止额外字段并声明必填项的对象 schema。
 fn object(properties: Value, required: &[&str]) -> Value {
     json!({"type":"object", "properties":properties, "required":required, "additionalProperties":false})
 }
 
+/// 把现有 schema 的类型扩展为可接受 null。
 fn nullable(mut schema: Value) -> Value {
     schema["type"] = json!([schema["type"].as_str().unwrap(), "null"]);
     schema
 }
 
+/// 生成日期字符串 schema。
 fn date() -> Value {
     json!({"type":"string", "format":"date"})
 }
 
+/// 声明任务详情展开字段的白名单、去重要求和数量上限。
 fn fields() -> Value {
     json!({"type":"array","items":{"type":"string","enum":["title","note","steps","attachments","repeatRule","all"]},"uniqueItems":true,"maxItems":6})
 }
 
+/// 定义创建或修改任务可接收的字段及其类型、范围和日期格式。
 fn task_fields() -> Value {
     json!({
         "title": string(1000),
@@ -42,15 +48,12 @@ fn task_fields() -> Value {
     })
 }
 
+/// 委托共享重复规则校验，并把规则错误转换为参数错误。
 pub(super) fn validate_repeat(rule: &Value) -> Result<()> {
-    if !rule.is_object() || validate(&task_fields()["repeatRule"], rule, "repeatRule").is_err() {
-        return Err(AgentError::invalid(
-            "已有重复规则不符合接口契约；先修改或清除 repeatRule，避免按不同规则生成后续任务",
-        ));
-    }
-    Ok(())
+    crate::repeat::validate_rule(rule).map_err(|error| AgentError::invalid(&error))
 }
 
+/// 构造 MCP 工具描述与只读、幂等和开放世界提示；仅写工具带破坏性提示。
 fn tool(name: &str, description: &str, schema: Value, write: bool, destructive: bool) -> Value {
     let mut annotations =
         json!({"readOnlyHint":!write,"idempotentHint":true,"openWorldHint":false});
@@ -61,6 +64,7 @@ fn tool(name: &str, description: &str, schema: Value, write: bool, destructive: 
     json!({"name":name, "description":description, "inputSchema":schema,"annotations":annotations})
 }
 
+/// 为写操作 schema 加入 requestId，并为修改现有记录加入 expectedUpdatedAt。
 fn mutation(mut fields: Value, required: &[&str], existing: bool) -> Value {
     fields["requestId"] = string(128);
     let mut required = required.to_vec();
@@ -72,6 +76,7 @@ fn mutation(mut fields: Value, required: &[&str], existing: bool) -> Value {
     object(fields, &required)
 }
 
+/// 构建只读工具目录；仅 allow_write 为真时附加写工具。
 pub(super) fn catalog(allow_write: bool) -> Vec<Value> {
     let mut tools = vec![
         tool(
@@ -201,7 +206,7 @@ pub(super) fn catalog(allow_write: bool) -> Vec<Value> {
     for (name, description) in [
         (
             "arclet_delete_list",
-            "软删除清单及有效任务，默认清单禁止；返回数量和最多20个ID。",
+            "软删清单及任务，保留一个、交接默认。返回数量及最多20个ID。",
         ),
         (
             "arclet_restore_list",
@@ -223,6 +228,7 @@ pub(super) fn catalog(allow_write: bool) -> Vec<Value> {
     tools
 }
 
+/// 严格解析有效 YYYY-MM-DD，并限制年份为 0100–9999。
 pub(super) fn parse_date(text: &str) -> Result<NaiveDate> {
     NaiveDate::parse_from_str(text, "%Y-%m-%d")
         .ok()
@@ -232,6 +238,7 @@ pub(super) fn parse_date(text: &str) -> Result<NaiveDate> {
         .ok_or_else(|| AgentError::invalid("日期必须是有效的 YYYY-MM-DD，年份为 0100–9999"))
 }
 
+/// 递归校验参数类型、字段白名单、必填项、长度、范围、枚举、唯一性和日期格式。
 pub(super) fn validate(schema: &Value, value: &Value, path: &str) -> Result<()> {
     let invalid = |why: &str| AgentError::invalid(&format!("{path}: {why}"));
     let types: Vec<&str> = match &schema["type"] {

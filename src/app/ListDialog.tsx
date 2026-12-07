@@ -13,6 +13,7 @@ export function ListDialog({ list, onClose, onSaved }: { list?: TaskList; onClos
   const [emoji, setEmoji] = useState(list?.emoji ?? '');
   const [color, setColor] = useState(list?.color ?? 'slate');
 
+  /** 创建或更新清单，新建时切换到该清单；随后关闭弹窗并通知保存结果。 */
   function save() {
     const nextName = name.trim() || list?.name;
     if (!nextName) return;
@@ -23,6 +24,7 @@ export function ListDialog({ list, onClose, onSaved }: { list?: TaskList; onClos
       saved = { ...list, ...values };
     } else {
       const created = createList(nextName, values);
+      if (!created) return;
       setView({ kind: 'list', listId: created.id });
       saved = created;
     }
@@ -30,6 +32,7 @@ export function ListDialog({ list, onClose, onSaved }: { list?: TaskList; onClos
     onSaved?.(saved);
   }
 
+  /** 非输入法组合输入时拦截回车并提交清单。 */
   function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === 'Enter') {
@@ -59,7 +62,7 @@ export function ListDialog({ list, onClose, onSaved }: { list?: TaskList; onClos
             aria-label={t("清单名称")}
             placeholder={t("清单名称")}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={/* 更新名称草稿 */ (event) => setName(event.target.value)}
             onKeyDown={handleInputKeyDown}
             autoFocus
           />
@@ -69,16 +72,16 @@ export function ListDialog({ list, onClose, onSaved }: { list?: TaskList; onClos
             className="input"
             aria-label={t("自定义清单图标")}
             value={emoji}
-            onChange={(event) => setEmoji(event.target.value)}
+            onChange={/* 更新自定义图标草稿 */ (event) => setEmoji(event.target.value)}
             onKeyDown={handleInputKeyDown}
             maxLength={16}
           />
-          <div className="list-emoji-groups" role="group" aria-label={t("备选清单图标")}>
-            {LIST_EMOJI_GROUPS.map((group) => (
-              <div key={group.label} role="group" aria-label={t(group.label)}>
+          <fieldset className="list-emoji-groups" aria-label={t("备选清单图标")} style={{ margin: 0, padding: 0, border: 0, minWidth: 0 }}>
+            {LIST_EMOJI_GROUPS.map(/* 按分组展示候选图标 */ (group) => (
+              <fieldset key={group.label} aria-label={t(group.label)} style={{ margin: 0, padding: 0, border: 0, minWidth: 0 }}>
                 <div className="list-emoji-groups__label">{t(group.label)}</div>
                 <div className="list-emoji-picker">
-                  {group.items.map(([value, label]) => (
+                  {group.items.map(/* 为每个候选图标生成选择按钮 */ ([value, label]) => (
                     <button
                       key={value}
                       type="button"
@@ -86,27 +89,27 @@ export function ListDialog({ list, onClose, onSaved }: { list?: TaskList; onClos
                       aria-label={t("{0}图标", [t(label)])}
                       aria-pressed={emoji.trim() === value}
                       title={t(label)}
-                      onClick={() => setEmoji(value)}
+                      onClick={/* 将此候选图标写入草稿 */ () => setEmoji(value)}
                     >
                       {value}
                     </button>
                   ))}
                 </div>
-              </div>
+              </fieldset>
             ))}
-          </div>
+          </fieldset>
           <Button
             variant="ghost"
             size="sm"
             icon="list"
             className="list-emoji-picker__default"
             aria-pressed={!emoji.trim()}
-            onClick={() => setEmoji('')}
+            onClick={/* 清空图标草稿以使用默认图标 */ () => setEmoji('')}
           >{t("使用默认图标")}</Button>
         </Field>
         <Field label={t("颜色")}>
           <div className="swatches">
-            {LIST_COLORS.map((value) => (
+            {LIST_COLORS.map(/* 展示清单颜色及当前选择标记 */ (value) => (
               <button
                 key={value}
                 type="button"
@@ -114,7 +117,7 @@ export function ListDialog({ list, onClose, onSaved }: { list?: TaskList; onClos
                 style={{ background: LIST_COLOR_HEX[value] }}
                 aria-label={value}
                 aria-pressed={color === value}
-                onClick={() => setColor(value)}
+                onClick={/* 更新清单颜色草稿 */ () => setColor(value)}
               >
                 {color === value && <Icon name="check" size={13} weight={2.4} />}
               </button>

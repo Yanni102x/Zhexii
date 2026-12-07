@@ -11,6 +11,7 @@ struct FakeRegistrar {
 }
 
 impl FakeRegistrar {
+    /// 构造已持有给定组合的假注册器，其余故障状态保持默认。
     fn holding(shortcuts: &[Shortcut]) -> Self {
         Self {
             owned: shortcuts.iter().map(Shortcut::id).collect(),
@@ -20,10 +21,12 @@ impl FakeRegistrar {
 }
 
 impl ShortcutRegistrar for FakeRegistrar {
+    /// 仅查询假注册器的本应用持有集合，不把外部占用算作已注册。
     fn is_registered(&self, shortcut: Shortcut) -> bool {
         self.owned.contains(&shortcut.id())
     }
 
+    /// 记录注册调用并模拟外部占用、重复注册或成功后仍未持有的异常。
     fn register(&mut self, shortcut: Shortcut) -> Result<(), String> {
         self.calls.push(("register", shortcut.id()));
         if self.occupied_elsewhere.contains(&shortcut.id()) {
@@ -38,6 +41,7 @@ impl ShortcutRegistrar for FakeRegistrar {
         Ok(())
     }
 
+    /// 记录注销调用，按故障集合决定报错或释放假持有记录。
     fn unregister(&mut self, shortcut: Shortcut) -> Result<(), String> {
         self.calls.push(("unregister", shortcut.id()));
         if self.unregister_failures.contains(&shortcut.id()) {
@@ -48,18 +52,22 @@ impl ShortcutRegistrar for FakeRegistrar {
     }
 }
 
+/// 将测试使用的合法组合解析成快捷键对象，解析失败即使测试失败。
 fn key(combo: &str) -> Shortcut {
     combo.parse().unwrap()
 }
 
+/// 创建仅用于捕获配置测试的已迁移内存数据库。
 fn connection() -> rusqlite::Connection {
     crate::db::test_connection()
 }
 
+/// 按持有顺序提取快捷键 ID，供测试比较实际保留的组合。
 fn ids(held: &[Shortcut]) -> Vec<u32> {
     held.iter().map(Shortcut::id).collect()
 }
 
+/// 验证空内存库使用默认快捷键并启用，读取默认值不写入设置。
 #[test]
 fn capture_configured_defaults_use_memory_database() {
     let conn = connection();
@@ -68,6 +76,7 @@ fn capture_configured_defaults_use_memory_database() {
     assert_eq!(setting(&conn, "capture.enabled"), None);
 }
 
+/// 验证配置读取遵循已保存的快捷键文本与启用开关。
 #[test]
 fn capture_configured_reads_saved_combo_and_switch() {
     let conn = connection();
@@ -77,6 +86,7 @@ fn capture_configured_reads_saved_combo_and_switch() {
     assert_eq!(configured(&conn), ("Ctrl+Shift+M".into(), true));
 }
 
+/// 验证等价拼写的同一快捷键重复应用时不重新注册或注销。
 #[test]
 fn capture_repeating_same_id_never_unregisters_or_registers() {
     let old = key(DEFAULT_COMBO);
@@ -89,6 +99,7 @@ fn capture_repeating_same_id_never_unregisters_or_registers() {
     assert_eq!(ids(&held), vec![old.id()]);
 }
 
+/// 验证启用时注册组合，关闭时释放组合并清空持有记录。
 #[test]
 fn capture_enable_registers_and_disable_unregisters() {
     let mut registrar = FakeRegistrar::default();
@@ -106,6 +117,7 @@ fn capture_enable_registers_and_disable_unregisters() {
     );
 }
 
+/// 验证换绑先注册新组合，再释放旧组合，最终只持有新键。
 #[test]
 fn capture_rebind_registers_new_before_unregistering_old() {
     let old = key(DEFAULT_COMBO);
@@ -122,6 +134,7 @@ fn capture_rebind_registers_new_before_unregistering_old() {
     );
 }
 
+/// 验证新组合被其他进程占用时保留旧组合，并返回占用及沿用提示。
 #[test]
 fn capture_occupied_new_key_leaves_original_registered() {
     let old = key(DEFAULT_COMBO);
@@ -138,6 +151,7 @@ fn capture_occupied_new_key_leaves_original_registered() {
     assert_eq!(registrar.calls, vec![("register", new.id())]);
 }
 
+/// 验证非法组合在解析时失败，不触碰原有注册状态。
 #[test]
 fn capture_invalid_combo_does_not_disturb_original() {
     let old = key(DEFAULT_COMBO);
@@ -150,6 +164,7 @@ fn capture_invalid_combo_does_not_disturb_original() {
     assert!(registrar.calls.is_empty());
 }
 
+/// 验证旧键注销失败时撤销新键，并保留旧键持有记录供后续恢复。
 #[test]
 fn capture_old_unregister_failure_rolls_back_new_and_preserves_holder() {
     let old = key(DEFAULT_COMBO);
@@ -173,6 +188,7 @@ fn capture_old_unregister_failure_rolls_back_new_and_preserves_holder() {
     );
 }
 
+/// 验证换绑与撤销均失败时保留两把键，关闭重试在故障解除后能够全部释放。
 #[test]
 fn capture_failed_rollback_keeps_both_holders_for_disable_retry() {
     let old = key(DEFAULT_COMBO);
@@ -191,6 +207,7 @@ fn capture_failed_rollback_keeps_both_holders_for_disable_retry() {
     assert!(registrar.owned.is_empty());
 }
 
+/// 验证新键已由本应用持有时，换绑重试只注销旧键而不重复注册。
 #[test]
 fn capture_rebind_retry_recovers_when_new_key_is_already_owned() {
     let old = key(DEFAULT_COMBO);
@@ -202,6 +219,7 @@ fn capture_rebind_retry_recovers_when_new_key_is_already_owned() {
     assert_eq!(registrar.calls, vec![("unregister", old.id())]);
 }
 
+/// 验证外部占用与过期持有记录不会被误报成本应用已注册。
 #[test]
 fn capture_external_occupancy_and_stale_holder_never_count_as_owned() {
     let shortcut = key(DEFAULT_COMBO);
@@ -216,6 +234,7 @@ fn capture_external_occupancy_and_stale_holder_never_count_as_owned() {
     assert_eq!(registrar.calls, vec![("register", shortcut.id())]);
 }
 
+/// 验证注册调用返回成功后仍必须确认本应用实际持有，否则报告失败。
 #[test]
 fn capture_successful_register_requires_application_ownership() {
     let mut registrar = FakeRegistrar {
@@ -228,6 +247,7 @@ fn capture_successful_register_requires_application_ownership() {
     assert!(held.is_empty());
 }
 
+/// 验证配置成功后保存组合与开关，并清除旧错误及返回真实注册状态。
 #[test]
 fn capture_config_success_persists_combo_switch_and_clears_error() {
     let conn = connection();
@@ -243,6 +263,7 @@ fn capture_config_success_persists_combo_switch_and_clears_error() {
     assert_eq!(setting(&conn, "capture.lastError"), Some(String::new()));
 }
 
+/// 验证再次应用相同配置时清除历史错误，同时不触碰已有注册。
 #[test]
 fn capture_same_config_clears_old_error_without_touching_registration() {
     let conn = connection();
@@ -257,6 +278,7 @@ fn capture_same_config_clears_old_error_without_touching_registration() {
     assert_eq!(setting(&conn, "capture.lastError"), Some(String::new()));
 }
 
+/// 验证换绑失败不覆盖已保存组合，随后状态读取以真实持有键消除过时错误。
 #[test]
 fn capture_failed_config_keeps_saved_combo_and_reports_retained_key() {
     let conn = connection();
@@ -280,6 +302,7 @@ fn capture_failed_config_keeps_saved_combo_and_reports_retained_key() {
     assert_eq!(setting(&conn, "capture.lastError"), Some(String::new()));
 }
 
+/// 验证关闭成功时保存关闭状态并清除错误，无需解析关闭状态下的组合文本。
 #[test]
 fn capture_disable_success_persists_off_and_clears_error_without_parsing_combo() {
     let conn = connection();
@@ -307,6 +330,7 @@ fn capture_disable_success_persists_off_and_clears_error_without_parsing_combo()
     assert_eq!(registrar.calls, calls);
 }
 
+/// 验证关闭失败保留实际持有键及已保存的启用状态，状态读取仍报告真实注册。
 #[test]
 fn capture_disable_failure_preserves_holder_and_saved_enabled_state() {
     let conn = connection();
@@ -328,6 +352,7 @@ fn capture_disable_failure_preserves_holder_and_saved_enabled_state() {
     assert!(info.error.is_empty());
 }
 
+/// 验证状态读取将回退后实际持有的组合写回配置，并清理旧错误。
 #[test]
 fn capture_info_syncs_fallback_combo_and_clears_stale_error() {
     let conn = connection();
@@ -345,6 +370,7 @@ fn capture_info_syncs_fallback_combo_and_clears_stale_error() {
     assert_eq!(setting(&conn, "capture.lastError"), Some(String::new()));
 }
 
+/// 验证已保存组合与实际持有键等价时，保留用户原有拼写。
 #[test]
 fn capture_info_preserves_equivalent_user_spelling() {
     let conn = connection();
@@ -358,6 +384,7 @@ fn capture_info_preserves_equivalent_user_spelling() {
     assert!(info.registered);
 }
 
+/// 验证没有实际持有键时返回请求的启用状态及现有错误，并剔除过期持有记录。
 #[test]
 fn capture_info_without_ownership_keeps_current_error_and_requested_enabled() {
     let conn = connection();
@@ -375,6 +402,7 @@ fn capture_info_without_ownership_keeps_current_error_and_requested_enabled() {
     assert!(registrar.calls.is_empty());
 }
 
+/// 验证首次启用失败会持久化真实错误，且状态读取不会虚报注册成功。
 #[test]
 fn capture_failed_initial_enable_saves_real_error_without_false_registration() {
     let conn = connection();
@@ -392,6 +420,7 @@ fn capture_failed_initial_enable_saves_real_error_without_false_registration() {
     assert_eq!(info.error, error);
 }
 
+/// 注入开关写入失败，验证组合、开关及错误设置作为一批事务整体回滚。
 #[test]
 fn capture_configuration_storage_rolls_back_partial_settings_write() {
     let conn = connection();
@@ -412,6 +441,7 @@ fn capture_configuration_storage_rolls_back_partial_settings_write() {
     );
 }
 
+/// 验证发现旧实例时只补充可能占用的上下文，不据此声称本应用持有快捷键。
 #[test]
 fn capture_old_instances_show_context_without_claiming_ownership() {
     let info = CaptureInfo {
@@ -441,6 +471,7 @@ fn capture_old_instances_show_context_without_claiming_ownership() {
     assert!(owned.registered);
 }
 
+/// 验证仅在外部释放后重试接管，已持有或已关闭时不重复触碰注册器。
 #[test]
 fn capture_retry_takes_over_only_after_release_and_never_repeats_owned_key() {
     let conn = connection();
@@ -464,6 +495,7 @@ fn capture_retry_takes_over_only_after_release_and_never_repeats_owned_key() {
     assert_eq!(registrar.calls.len(), calls);
 }
 
+/// 用拒绝写入的触发器验证读取已注册状态时不会重复保存未变化的配置。
 #[test]
 fn capture_registered_status_read_does_not_rewrite_unchanged_configuration() {
     let conn = connection();
@@ -475,6 +507,7 @@ fn capture_registered_status_read_does_not_rewrite_unchanged_configuration() {
     assert!(info_with(&conn, &registrar, &mut held).unwrap().registered);
 }
 
+/// 验证捕获状态序列化后的字段名及值符合前端所需结构。
 #[test]
 fn capture_info_serializes_expected_frontend_shape() {
     let info = CaptureInfo {
